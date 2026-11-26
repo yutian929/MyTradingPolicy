@@ -1,0 +1,102 @@
+export type Indicator = "BOLL" | "EMA" | "VOL" | "MACD";
+export type Period =
+  | "day"
+  | "week"
+  | "month"
+  | "quarter"
+  | "year"
+  | "60"
+  | "30"
+  | "15"
+  | "5";
+export type Bar = {
+  time: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+  amount: number | null;
+  boll_mid: number | null;
+  boll_upper: number | null;
+  boll_lower: number | null;
+  ema1: number;
+  ema2: number;
+  ema3: number;
+  dif: number;
+  dea: number;
+  macd: number;
+};
+export type Settings = {
+  enabled: Indicator[];
+  boll: [number, number];
+  ema: [number, number, number];
+  macd: [number, number, number];
+};
+export type Market = {
+  instrument: { name: string; symbol: string };
+  period: Period;
+  bars: Bar[];
+  quote: Bar & {
+    previous_close: number | null;
+    change: number | null;
+    change_pct: number | null;
+  };
+  meta: {
+    source: string;
+    fetched_at: string;
+    cache_status: string;
+    warning: string | null;
+  };
+  parameters: { boll: number[]; ema: number[]; macd: number[] };
+};
+export const DEFAULTS: Settings = {
+  enabled: ["BOLL", "EMA", "VOL", "MACD"],
+  boll: [20, 2],
+  ema: [5, 10, 20],
+  macd: [12, 26, 9],
+};
+export const PERIODS: [Period, string][] = [
+  ["day", "日K"],
+  ["week", "周K"],
+  ["month", "月K"],
+  ["quarter", "季K"],
+  ["year", "年K"],
+  ["60", "60分"],
+  ["30", "30分"],
+  ["15", "15分"],
+  ["5", "5分"],
+];
+export const number = (v: number | null | undefined, digits = 2) =>
+  v == null || !Number.isFinite(v)
+    ? "—"
+    : v.toLocaleString("zh-CN", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      });
+export const compact = (v: number | null | undefined) =>
+  v == null
+    ? "—"
+    : Math.abs(v) >= 1e8
+      ? `${number(v / 1e8)}亿`
+      : Math.abs(v) >= 1e4
+        ? `${number(v / 1e4)}万`
+        : number(v, 0);
+export const signed = (v: number | null | undefined) =>
+  v == null ? "—" : `${v > 0 ? "+" : ""}${number(v)}`;
+
+export function validParameters(s: Settings): boolean {
+  const integer = (v: number, min: number, max: number) =>
+    Number.isInteger(v) && v >= min && v <= max;
+  return (
+    integer(s.boll[0], 2, 250) &&
+    Number.isFinite(s.boll[1]) &&
+    s.boll[1] >= 0.1 &&
+    s.boll[1] <= 10 &&
+    s.ema.every((v) => integer(v, 1, 250)) &&
+    integer(s.macd[0], 1, 100) &&
+    integer(s.macd[1], 2, 250) &&
+    integer(s.macd[2], 1, 100) &&
+    s.macd[0] < s.macd[1]
+  );
+}
