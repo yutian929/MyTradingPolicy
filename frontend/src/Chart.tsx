@@ -53,7 +53,7 @@ export function Chart({
         textColor: "#84909e",
         fontFamily: 'Inter, "Noto Sans SC", Arial, sans-serif',
         fontSize: 11,
-        attributionLogo: true,
+        attributionLogo: false,
         panes: {
           separatorColor: "#e9edf2",
           separatorHoverColor: "#dce3ec",

@@ -105,4 +105,4 @@ scripts/           开发和生产启动入口
 - 布局参考：[同花顺指数页面](https://stockpage.10jqka.com.cn/1A0002/)及用户提供截图。
 - 行情接口：[AKShare 官方指数文档](https://akshare.akfamily.xyz/data/index/index.html)。
 - 图表：[Lightweight Charts 多面板文档](https://tradingview.github.io/lightweight-charts/examples/panes/multiple-panes)。
-- Lightweight Charts 使用 Apache-2.0 许可，页面保留 TradingView 归属标识与链接；相关版权见依赖包的 LICENSE / NOTICE。
+- Lightweight Charts 使用 Apache-2.0 许可，TradingView 署名与链接见页面底部的「开源声明」。

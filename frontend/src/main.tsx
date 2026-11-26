@@ -469,17 +469,7 @@ function App() {
         </section>
         <div className="page-footer">
           <span>数据用于个人研究 · 行情可能延迟</span>
-          <span>
-            图表由{" "}
-            <a
-              href="https://www.tradingview.com/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              TradingView Lightweight Charts™
-            </a>{" "}
-            提供
-          </span>
+          <a href="/credits.html">开源声明</a>
         </div>
       </main>
       {modal && (
