@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Chart } from "./Chart";
 import { Indicators } from "./Indicators";
+import { INDEXES, IndexSelector, type Instrument } from "./IndexSelector";
 import {
   DEFAULTS,
   PERIODS,
@@ -36,6 +37,10 @@ function initialSettings(): Settings {
     const s = JSON.parse(
       localStorage.getItem("index-studio-settings") || "null",
     );
+    // Preserve saved short-period settings when upgrading from three EMA lines.
+    if (s && Array.isArray(s.ema) && s.ema.length === 3) {
+      s.ema = [...s.ema, 50, 200];
+    }
     if (
       s &&
       Array.isArray(s.enabled) &&
@@ -43,7 +48,7 @@ function initialSettings(): Settings {
       ["boll", "ema", "macd"].every(
         (k) =>
           Array.isArray(s[k]) &&
-          s[k].length === (k === "boll" ? 2 : 3) &&
+          s[k].length === (k === "boll" ? 2 : k === "ema" ? 5 : 3) &&
           s[k].every(
             (v: unknown) => typeof v === "number" && v > 0 && v <= 250,
           ),
@@ -55,6 +60,10 @@ function initialSettings(): Settings {
   return structuredClone(DEFAULTS);
 }
 function App() {
+  const [selected, setSelected] = useState<Instrument>(() => {
+    try { return INDEXES.find((item) => item.symbol === localStorage.getItem("index-studio-symbol")) ?? INDEXES[0]; }
+    catch { return INDEXES[0]; }
+  });
   const [settings, setSettings] = useState<Settings>(initialSettings);
   const [period, setPeriod] = useState<Period>("day");
   const [data, setData] = useState<Market | null>(null);
@@ -70,12 +79,17 @@ function App() {
   const workspace = useRef<HTMLElement>(null);
   const refreshRef = useRef(false);
   const paramKey = JSON.stringify([settings.boll, settings.ema, settings.macd]);
+  useEffect(() => { document.title = `${selected.name} · 指数研究台`; }, [selected.name]);
   useEffect(() => {
     const controller = new AbortController();
     let live = true;
     setLoading(true);
     setError("");
     setHover(null);
+    if (!selected.available) {
+      setLoading(false);
+      return;
+    }
     const query = new URLSearchParams({
       period,
       boll_period: String(settings.boll[0]),
@@ -83,6 +97,8 @@ function App() {
       ema1: String(settings.ema[0]),
       ema2: String(settings.ema[1]),
       ema3: String(settings.ema[2]),
+      ema4: String(settings.ema[3]),
+      ema5: String(settings.ema[4]),
       macd_fast: String(settings.macd[0]),
       macd_slow: String(settings.macd[1]),
       macd_signal: String(settings.macd[2]),
@@ -90,7 +106,7 @@ function App() {
     });
     refreshRef.current = false;
     const timer = setTimeout(() => controller.abort(), 65000);
-    fetch(`/api/market/sh000001?${query}`, { signal: controller.signal })
+    fetch(`/api/market/${selected.symbol}?${query}`, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) {
           const result = await response.json();
@@ -125,20 +141,35 @@ function App() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [period, paramKey, revision]);
+  }, [selected.symbol, period, paramKey, revision]);
   useEffect(() => {
     const listener = () => setFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", listener);
     return () => document.removeEventListener("fullscreenchange", listener);
   }, []);
-  const quote = daily?.quote;
+  const quote = daily?.instrument.symbol === selected.symbol ? daily.quote : undefined;
   const change = quote?.change ?? 0;
   const isUp = change >= 0;
-  const activeData = data?.period === period ? data : null;
+  const activeData = data?.period === period && data.instrument.symbol === selected.symbol ? data : null;
+  const snapshotOnly = selected.history === false || activeData?.meta.data_kind === "snapshot";
   const current = hover ?? activeData?.bars.at(-1);
   const refresh = () => {
     refreshRef.current = true;
     setRevision((v) => v + 1);
+  };
+  const selectIndex = (item: Instrument) => {
+    if (item.symbol === selected.symbol) return;
+    setSelected(item);
+    setData(null);
+    setDaily(null);
+    setHover(null);
+    setError("");
+    setLoading(item.available);
+    // Start with a daily summary for every newly selected index.
+    setPeriod("day");
+    refreshRef.current = false;
+    setReset((value) => value + 1);
+    try { localStorage.setItem("index-studio-symbol", item.symbol); } catch {}
   };
   const apply = (s: Settings) => {
     setSettings(s);
@@ -148,7 +179,7 @@ function App() {
     setModal(false);
   };
   function exportCSV() {
-    if (!activeData) return;
+    if (!activeData || snapshotOnly) return;
     const keys = [
       "time",
       "open",
@@ -163,6 +194,8 @@ function App() {
       "ema1",
       "ema2",
       "ema3",
+      "ema4",
+      "ema5",
       "dif",
       "dea",
       "macd",
@@ -179,7 +212,7 @@ function App() {
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = `上证指数-${period}-${activeData.bars.at(-1)?.time.slice(0, 10)}.csv`;
+    link.download = `${selected.name}-${selected.code}-${period}-${activeData.bars.at(-1)?.time.slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -205,7 +238,7 @@ function App() {
         <div className="header-divider" />
         <nav aria-label="主导航">
           <span className="nav-current">行情分析</span>
-          <span className="scope-label">指数 & ETF</span>
+          <span className="scope-label">中国市场 · 指数</span>
         </nav>
         <div className="header-right">
           <span className="edition">个人研究工作台</span>
@@ -218,16 +251,16 @@ function App() {
           <ChevronRight size={13} />
           <span>中国市场</span>
           <ChevronRight size={13} />
-          <strong>上证指数</strong>
+          <IndexSelector selected={selected} onSelect={selectIndex} />
           <span className="workspace-note">专注指数，看清趋势</span>
         </div>
         <section className="market-workspace" ref={workspace}>
           <div className="quote-panel">
             <div className="instrument">
               <div className="instrument-heading">
-                <h1>上证指数</h1>
+                <h1>{selected.name}</h1>
                 <span className="market-tag">指数</span>
-                <span className="symbol">000001.SH</span>
+                <span className="symbol">{selected.code}</span>
               </div>
               <div className={`price-line ${isUp ? "up" : "down"}`}>
                 <strong>{number(quote?.close)}</strong>
@@ -248,10 +281,12 @@ function App() {
               <div className="quote-time">
                 <span className="status-dot" />
                 {quote
-                  ? `${quote.time.slice(0, 10)} 日线行情`
-                  : loading
+                  ? snapshotOnly ? `${quote.time} 最新行情 · UTC+8` : `${quote.time.slice(0, 10)} 日线行情`
+                  : !selected.available
+                    ? "指数已收录 · 行情待接入"
+                    : loading
                     ? "正在连接行情源"
-                    : "切换日K加载行情摘要"}
+                    : "行情暂不可用"}
                 <span className="delayed-label">非实时推送</span>
               </div>
             </div>
@@ -260,12 +295,12 @@ function App() {
                 [
                   "今开",
                   number(quote?.open),
-                  quote && quote.open >= (quote.previous_close ?? quote.open)
+                  quote?.open != null && quote.open >= (quote.previous_close ?? quote.open)
                     ? "up"
                     : "down",
                 ],
                 ["最高", number(quote?.high), "up"],
-                ["成交量", compact(quote?.volume) + " 手", ""],
+                ["成交量", quote?.volume == null ? "—" : compact(quote.volume) + " 手", ""],
                 ["昨收", number(quote?.previous_close), ""],
                 ["最低", number(quote?.low), "down"],
                 [
@@ -282,19 +317,21 @@ function App() {
             </div>
             <div className="quote-context">
               <div>
-                <span className="exchange-icon">沪</span>上海证券交易所
+                {selected.publisher}
               </div>
-              <span>价格指数 · 人民币</span>
+              <span>{selected.category} · 价格指数 · 人民币</span>
             </div>
           </div>
           <div className="chart-toolbar">
-            <div className="period-tabs" role="tablist" aria-label="K线周期">
-              {PERIODS.map(([key, label], i) => (
+            <div className="period-tabs" role="tablist" aria-label={snapshotOnly ? "行情" : "K线周期"}>
+              {snapshotOnly ? <button role="tab" aria-selected="true" className="active">最新行情</button> : PERIODS.map(([key, label], i) => (
                 <React.Fragment key={key}>
                   {i === 5 && <span className="toolbar-separator" />}
                   <button
                     role="tab"
                     aria-selected={period === key}
+                    disabled={!selected.available || (i >= 5 && !selected.minutes)}
+                    title={i >= 5 && !selected.minutes ? "该指数当前仅提供日线及以上周期" : undefined}
                     onClick={() => setPeriod(key)}
                     className={period === key ? "active" : ""}
                   >
@@ -306,6 +343,8 @@ function App() {
             <div className="chart-tools">
               <button
                 className="indicator-button"
+                disabled={snapshotOnly}
+                title={snapshotOnly ? "历史数据不足，暂不计算技术指标" : undefined}
                 onClick={() => setModal(true)}
               >
                 <SlidersHorizontal size={15} />
@@ -316,7 +355,7 @@ function App() {
                 className="icon-button"
                 title="导出当前周期数据 CSV"
                 aria-label="导出 CSV"
-                disabled={!activeData || loading}
+                disabled={!activeData || loading || snapshotOnly}
                 onClick={exportCSV}
               >
                 <Download size={17} />
@@ -325,7 +364,7 @@ function App() {
                 className={`icon-button ${loading ? "is-loading" : ""}`}
                 title="刷新行情"
                 aria-label="刷新行情"
-                disabled={loading}
+                disabled={loading || !selected.available}
                 onClick={refresh}
               >
                 <RefreshCw size={16} />
@@ -340,7 +379,7 @@ function App() {
               </button>
             </div>
           </div>
-          <div className="candle-info">
+          {!snapshotOnly && <div className="candle-info">
             <CandlestickChart size={14} />
             <strong>{current?.time ?? "—"}</strong>
             <span>
@@ -373,7 +412,7 @@ function App() {
               <Crosshair size={12} />
               {hover ? "十字光标已联动" : "移动光标查看历史数据"}
             </span>
-          </div>
+          </div>}
           {(error || activeData?.meta.warning) && (
             <div className="notice" role="alert">
               <AlertCircle size={15} />
@@ -387,7 +426,15 @@ function App() {
             </div>
           )}
           <div className="chart-stage">
-            {activeData ? (
+            {activeData?.meta.data_kind === "snapshot" ? (
+              <div className="chart-empty">
+                <Activity size={42} strokeWidth={1.2} />
+                <h3>最新指数行情已接入</h3>
+                <p>{activeData.meta.coverage_note}</p>
+                <p>价格指数 {selected.code} · 全收益指数 {selected.total_return_code}</p>
+                <a className="primary" href={selected.source_url} target="_blank" rel="noreferrer">查看官方指数</a>
+              </div>
+            ) : activeData ? (
               <Chart
                 data={activeData}
                 settings={{
@@ -403,13 +450,15 @@ function App() {
             ) : (
               <div className="chart-empty">
                 <BarChart3 size={42} strokeWidth={1.2} />
-                <h3>{loading ? "正在获取上证指数行情" : "暂时无法显示行情"}</h3>
+                <h3>{!selected.available ? "标普红利低波50 · 行情待接入" : loading ? `正在获取${selected.name}行情` : "暂时无法显示行情"}</h3>
                 <p>
-                  {loading
-                    ? "正在加载历史 K 线并计算技术指标"
+                  {!selected.available ? selected.unavailable_reason : loading
+                    ? snapshotOnly ? "正在获取指数最新点位与涨跌幅" : "正在加载历史 K 线并计算技术指标"
                     : "检查行情服务连接后，点击刷新重试。"}
                 </p>
-                {!loading && (
+                {!selected.available && <><p>价格指数 {selected.code} · 全收益指数 {selected.total_return_code}</p>
+                  <a className="primary" href={selected.source_url} target="_blank" rel="noreferrer">查看官方指数</a></>}
+                {!loading && selected.available && (
                   <button className="primary" onClick={refresh}>
                     重新加载
                   </button>
@@ -423,7 +472,7 @@ function App() {
               </div>
             )}
           </div>
-          <div className="chart-bottom">
+          {!snapshotOnly && <div className="chart-bottom">
             <div className="ranges">
               <span>显示范围</span>
               {[
@@ -450,21 +499,21 @@ function App() {
               重置视图
             </button>
             <span className="timezone">UTC+8</span>
-          </div>
+          </div>}
           <footer className="data-footer">
             <span className="source">
               <span
                 className={`status-dot ${activeData?.meta.cache_status === "stale" ? "stale" : ""}`}
               />
-              {activeData?.meta.source ?? "AKShare 行情服务"}
+              {activeData?.meta.source ?? (snapshotOnly ? "Yahoo Finance · 标普指数" : selected.available ? "AKShare 行情服务" : selected.publisher)}
               {activeData?.meta.cache_status === "stale" && " · 历史缓存"}
             </span>
             <span>
               {activeData
-                ? `获取时间 ${activeData.meta.fetched_at.slice(0, 19).replace("T", " ")} · ${activeData.bars.length.toLocaleString()} 根 K 线`
-                : "等待行情数据"}
+                ? `获取时间 ${activeData.meta.fetched_at.slice(0, 19).replace("T", " ")} · ${snapshotOnly ? "仅最新行情" : `${activeData.bars.length.toLocaleString()} 根 K 线`}`
+                : selected.available ? "等待行情数据" : "该指数尚未接入行情数据"}
             </span>
-            <span className="footer-hint">滚轮缩放 · 拖动平移</span>
+            {!snapshotOnly && <span className="footer-hint">滚轮缩放 · 拖动平移</span>}
           </footer>
         </section>
         <div className="page-footer">

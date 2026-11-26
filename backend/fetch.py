@@ -4,29 +4,38 @@ import json
 import sys
 import pandas as pd
 import akshare as ak
+from .instruments import get_instrument
 
 
 def api(current: str, legacy: str):
     return getattr(ak, current, None) or getattr(ak, legacy)
 
 
-def fetch(provider: str, period: str) -> dict:
+def fetch(provider: str, period: str, symbol: str = "sh000001") -> dict:
+    instrument = get_instrument(symbol)
+    if not instrument["available"] or (period != "day" and not instrument["minutes"]):
+        raise ValueError("该指数暂不支持所请求的行情频率")
+    if symbol == "spcllhcp":
+        if provider != "yahoo" or period != "day":
+            raise ValueError("标普指数当前仅支持最新行情")
+        from .yahoo import fetch_snapshot
+        return fetch_snapshot()
     with contextlib.redirect_stdout(sys.stderr):
         if period != "day" and provider == "sina":
-            frame = ak.stock_zh_a_minute(symbol="sh000001", period=period, adjust="")
+            frame = ak.stock_zh_a_minute(symbol=symbol, period=period, adjust="")
             frame = frame.rename(columns={"day": "date"})
             if "amount" not in frame:
                 frame["amount"] = float("nan")
             volume_unit = "股"
         elif period != "day":
-            frame = api("index_zh_hist_min_em", "index_zh_a_hist_min_em")(symbol="000001", period=period)
+            frame = api("index_zh_hist_min_em", "index_zh_a_hist_min_em")(symbol=instrument["code"], period=period)
             frame = frame.rename(columns={"时间": "date", "开盘": "open", "最高": "high", "最低": "low", "收盘": "close", "成交量": "volume", "成交额": "amount"})
             volume_unit = "手"
         elif provider == "eastmoney":
-            frame = api("index_zh_daily_em", "stock_zh_index_daily_em")(symbol="sh000001", start_date="20150101")
+            frame = api("index_zh_daily_em", "stock_zh_index_daily_em")(symbol=symbol, start_date="20150101")
             volume_unit = "手"
         elif provider == "tencent":
-            frame = api("index_zh_daily_tx", "stock_zh_index_daily_tx")(symbol="sh000001", start_date="20150101")
+            frame = api("index_zh_daily_tx", "stock_zh_index_daily_tx")(symbol=symbol, start_date="20150101")
             if "volume" not in frame:
                 # AKShare 1.18 names Tencent volume in lots 'amount'. It is NOT turnover.
                 frame = frame.rename(columns={"amount": "volume"})
@@ -56,4 +65,4 @@ def fetch(provider: str, period: str) -> dict:
 
 
 if __name__ == "__main__":
-    print(json.dumps(fetch(sys.argv[1], sys.argv[2]), ensure_ascii=False, allow_nan=False))
+    print(json.dumps(fetch(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else "sh000001"), ensure_ascii=False, allow_nan=False))

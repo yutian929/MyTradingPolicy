@@ -18,6 +18,13 @@ const red = "#f04445",
   blue = "#557aff",
   orange = "#f3a734",
   pink = "#e67db4";
+const emaLines = [
+  { key: "ema1", color: blue },
+  { key: "ema2", color: orange },
+  { key: "ema3", color: pink },
+  { key: "ema4", color: "#169b9b" },
+  { key: "ema5", color: "#9061c2" },
+] as const;
 const toTime = (t: string): Time =>
   t.length === 10
     ? t
@@ -138,9 +145,7 @@ export function Chart({
       line("boll_lower", pink);
     }
     if (active.includes("EMA")) {
-      line("ema1", blue);
-      line("ema2", orange);
-      line("ema3", pink);
+      emaLines.forEach(({ key, color }) => line(key, color));
     }
     let volumePane = -1,
       macdPane = -1,
@@ -275,17 +280,13 @@ export function Chart({
           </div>
         )}
         {active.includes("EMA") && (
-          <div>
+          <div className="ema-legend">
             <b>EMA</b>
-            <span style={{ color: blue }}>
-              {settings.ema[0]} : {number(current.ema1)}
-            </span>
-            <span style={{ color: orange }}>
-              {settings.ema[1]} : {number(current.ema2)}
-            </span>
-            <span style={{ color: pink }}>
-              {settings.ema[2]} : {number(current.ema3)}
-            </span>
+            {emaLines.map(({ key, color }, index) => (
+              <span key={key} style={{ color }}>
+                {settings.ema[index]} : {number(current[key])}
+              </span>
+            ))}
           </div>
         )}
       </div>

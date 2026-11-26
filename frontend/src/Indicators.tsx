@@ -27,7 +27,7 @@ const definitions: {
     name: "指数移动平均",
     place: "主图",
     description: "对近期价格赋予更高权重，观察多周期趋势。",
-    fields: ["短周期", "中周期", "长周期"],
+    fields: ["周期1", "周期2", "周期3", "周期4", "周期5"],
     group: "ema",
   },
   {

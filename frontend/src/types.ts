@@ -23,6 +23,8 @@ export type Bar = {
   ema1: number;
   ema2: number;
   ema3: number;
+  ema4: number;
+  ema5: number;
   dif: number;
   dea: number;
   macd: number;
@@ -30,14 +32,21 @@ export type Bar = {
 export type Settings = {
   enabled: Indicator[];
   boll: [number, number];
-  ema: [number, number, number];
+  ema: [number, number, number, number, number];
   macd: [number, number, number];
 };
 export type Market = {
   instrument: { name: string; symbol: string };
   period: Period;
   bars: Bar[];
-  quote: Bar & {
+  quote: {
+    time: string;
+    close: number;
+    open: number | null;
+    high: number | null;
+    low: number | null;
+    volume: number | null;
+    amount: number | null;
     previous_close: number | null;
     change: number | null;
     change_pct: number | null;
@@ -47,13 +56,15 @@ export type Market = {
     fetched_at: string;
     cache_status: string;
     warning: string | null;
+    data_kind?: "snapshot";
+    coverage_note?: string;
   };
   parameters: { boll: number[]; ema: number[]; macd: number[] };
 };
 export const DEFAULTS: Settings = {
   enabled: ["BOLL", "EMA", "VOL", "MACD"],
   boll: [20, 2],
-  ema: [5, 10, 20],
+  ema: [5, 10, 20, 50, 200],
   macd: [12, 26, 9],
 };
 export const PERIODS: [Period, string][] = [
@@ -93,6 +104,7 @@ export function validParameters(s: Settings): boolean {
     Number.isFinite(s.boll[1]) &&
     s.boll[1] >= 0.1 &&
     s.boll[1] <= 10 &&
+    s.ema.length === 5 &&
     s.ema.every((v) => integer(v, 1, 250)) &&
     integer(s.macd[0], 1, 100) &&
     integer(s.macd[1], 2, 250) &&

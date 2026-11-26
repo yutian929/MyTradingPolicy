@@ -8,10 +8,11 @@ import threading
 import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
+from .instruments import INSTRUMENTS, get_instrument
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = Path(os.environ.get("MARKET_CACHE_DIR", ROOT / ".cache" / "market"))
-LOCKS = {p: threading.Lock() for p in ["day", "5", "15", "30", "60"]}
+LOCKS = {(s, p): threading.Lock() for s in INSTRUMENTS for p in ["day", "5", "15", "30", "60"]}
 log = logging.getLogger(__name__)
 
 
@@ -19,10 +20,13 @@ def now():
     return datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(timespec="seconds")
 
 
-def load_market(period: str, refresh: bool = False) -> dict:
-    path = CACHE / f"sh000001-{period}.json"
+def load_market(period: str, refresh: bool = False, symbol: str = "sh000001") -> dict:
+    instrument = get_instrument(symbol)
+    if not instrument["available"]:
+        raise RuntimeError(instrument["unavailable_reason"])
+    path = CACHE / f"{symbol}-{period}.json"
     requested_at = time.time()
-    with LOCKS[period]:
+    with LOCKS[(symbol, period)]:
         cached = None
         try:
             cached = json.loads(path.read_text())
@@ -34,9 +38,13 @@ def load_market(period: str, refresh: bool = False) -> dict:
         if cached and ((not refresh and age < ttl) or path.stat().st_mtime >= requested_at):
             return {**cached, "cache_status": "cached", "warning": None}
         providers = ["eastmoney", "tencent"] if period == "day" else ["eastmoney", "sina"]
+        if symbol.startswith("csi"):
+            providers = ["eastmoney"]
+        if symbol == "spcllhcp":
+            providers = ["yahoo"]
         for provider in providers:
             try:
-                result = subprocess.run([sys.executable, "-m", "backend.fetch", provider, period],
+                result = subprocess.run([sys.executable, "-m", "backend.fetch", provider, period, symbol],
                                         cwd=ROOT, capture_output=True, text=True, timeout=25, check=True)
                 data = {**json.loads(result.stdout), "fetched_at": now()}
                 CACHE.mkdir(parents=True, exist_ok=True)

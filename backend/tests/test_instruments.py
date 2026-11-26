@@ -1,0 +1,69 @@
+import json
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from backend.main import app
+from backend import market as market_module
+from backend.fetch import fetch
+from backend.tests.test_market import prices, sample
+
+
+def test_catalog_is_china_indices_only_and_includes_sp_price_index():
+    data = TestClient(app).get('/api/instruments').json()
+    items = data['items']
+    assert data['supported_types'] == ['index']
+    assert len(items) == len({i['symbol'] for i in items}) == 27
+    assert {i['market'] for i in items} == {'中国市场'}
+    assert {i['type'] for i in items} == {'index'}
+    assert len({i['category'] for i in items}) == 5
+    sp = next(i for i in items if i['code'] == 'SPCLLHCP')
+    assert sp['featured'] and sp['total_return_code'] == 'SPCLLHCT'
+    assert not any(i['code'] == '515450' for i in items)
+
+
+def test_market_selection_routes_symbol_and_rejects_stock_or_fund():
+    client = TestClient(app)
+    with patch('backend.main.load_market', return_value=sample()) as loader:
+        result = client.get('/api/market/sz399986?period=week')
+        assert result.status_code == 200
+        assert result.json()['instrument']['name'] == '中证银行'
+        loader.assert_called_once_with('day', False, symbol='sz399986')
+        for symbol in ['sz000001', 'sh515450', 'unknown']:
+            assert client.get(f'/api/market/{symbol}').status_code == 404
+        assert loader.call_count == 1
+
+
+def test_unsupported_sp_history_and_csi_minutes_never_request_other_instruments():
+    with patch('backend.main.load_market') as loader:
+        client = TestClient(app)
+        for period in ['week', 'month', 'quarter', 'year', '5', '60']:
+            sp = client.get(f'/api/market/spcllhcp?period={period}')
+            assert sp.status_code == 422
+            assert '最新行情' in sp.json()['detail']
+        assert client.get('/api/market/csiH30269?period=5').status_code == 422
+        loader.assert_not_called()
+
+
+def test_index_caches_are_isolated(tmp_path, monkeypatch):
+    monkeypatch.setattr(market_module, 'CACHE', tmp_path)
+    shanghai = sample()
+    bank = sample()
+    bank['rows'][-1]['close'] = 1500
+    (tmp_path / 'sh000001-day.json').write_text(json.dumps(shanghai))
+    (tmp_path / 'sz399986-day.json').write_text(json.dumps(bank))
+    with patch.object(market_module.subprocess, 'run') as worker:
+        assert market_module.load_market('day')['rows'][-1]['close'] == 139
+        assert market_module.load_market('day', symbol='sz399986')['rows'][-1]['close'] == 1500
+        worker.assert_not_called()
+
+
+def test_worker_receives_selected_index_code():
+    frame = prices().rename(columns={'time': 'date'})
+    with patch('backend.fetch.api', return_value=lambda **kwargs: frame) as resolver:
+        fetch('eastmoney', 'day', 'csiH30269')
+        resolver.assert_called_once_with('index_zh_daily_em', 'stock_zh_index_daily_em')
+    with patch('backend.fetch.api') as resolver:
+        resolver.return_value.return_value = frame
+        fetch('tencent', 'day', 'sz399986')
+        resolver.return_value.assert_called_once_with(symbol='sz399986', start_date='20150101')

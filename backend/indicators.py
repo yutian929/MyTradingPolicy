@@ -20,7 +20,7 @@ def aggregate(frame: pd.DataFrame, period: str) -> pd.DataFrame:
 
 
 def calculate(frame: pd.DataFrame, boll_period: int = 20, boll_std: float = 2,
-              ema_periods: tuple[int, int, int] = (5, 10, 20),
+              ema_periods: tuple[int, ...] = (5, 10, 20, 50, 200),
               macd_periods: tuple[int, int, int] = (12, 26, 9)) -> list[dict]:
     frame = frame.copy()
     close = frame.close

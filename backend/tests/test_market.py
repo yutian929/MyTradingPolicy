@@ -33,7 +33,30 @@ def test_boll_population_standard_deviation_and_warmup():
 def test_flat_price_has_zero_macd_and_constant_ema():
     for row in calculate(prices([100]*80)):
         assert row["dif"] == row["dea"] == row["macd"] == 0
-        assert row["ema1"] == row["ema2"] == row["ema3"] == 100
+        assert all(row[f"ema{i}"] == 100 for i in range(1, 6))
+
+
+def test_long_ema_recurrence():
+    rows = calculate(prices([100, 110, 120]))
+    for key, period in [("ema4", 50), ("ema5", 200)]:
+        alpha = 2 / (period + 1)
+        second = 100 + 10 * alpha
+        assert rows[0][key] == 100
+        assert rows[1][key] == pytest.approx(second, abs=1e-6)
+        assert rows[2][key] == pytest.approx(second + (120-second)*alpha, abs=1e-6)
+
+
+def test_api_long_ema_defaults_and_custom_parameters():
+    with patch('backend.main.load_market', return_value=sample()):
+        client = TestClient(app)
+        data = client.get('/api/market/sh000001').json()
+        assert data['parameters']['ema'] == [5, 10, 20, 50, 200]
+        custom = client.get('/api/market/sh000001?ema4=60&ema5=250').json()
+        assert custom['parameters']['ema'] == [5, 10, 20, 60, 250]
+        assert custom['bars'][1]['ema4'] == pytest.approx(100+2/61, abs=1e-6)
+        assert custom['bars'][1]['ema5'] == pytest.approx(100+2/251, abs=1e-6)
+        assert client.get('/api/market/sh000001?ema4=0').status_code == 422
+        assert client.get('/api/market/sh000001?ema5=251').status_code == 422
 
 
 def test_macd_recurrence_and_double_histogram():

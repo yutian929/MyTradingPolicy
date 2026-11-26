@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 from .indicators import aggregate, calculate
 from .market import load_market
+from .instruments import ITEMS, get_instrument
 
 app = FastAPI(title="指数研究台 API", version="0.1.0")
 Period = Literal["day", "week", "month", "quarter", "year", "5", "15", "30", "60"]
@@ -17,37 +18,49 @@ def health():
 
 @app.get("/api/instruments")
 def instruments():
-    return {"items": [{"symbol": "sh000001", "name": "上证指数", "type": "index", "exchange": "SSE"}],
-            "supported_types": ["index", "etf"]}
+    return {"items": ITEMS, "supported_types": ["index"]}
 
 
 @app.get("/api/market/{symbol}")
 def market(symbol: str, period: Period = "day", refresh: bool = False,
            boll_period: int = Query(20, ge=2, le=250), boll_std: float = Query(2, ge=0.1, le=10),
            ema1: int = Query(5, ge=1, le=250), ema2: int = Query(10, ge=1, le=250), ema3: int = Query(20, ge=1, le=250),
+           ema4: int = Query(50, ge=1, le=250), ema5: int = Query(200, ge=1, le=250),
            macd_fast: int = Query(12, ge=1, le=100), macd_slow: int = Query(26, ge=2, le=250), macd_signal: int = Query(9, ge=1, le=100)):
-    if symbol != "sh000001":
-        raise HTTPException(404, "当前版本仅开放上证指数（sh000001）。")
+    try:
+        instrument = get_instrument(symbol)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    if not instrument["available"]:
+        raise HTTPException(503, instrument["unavailable_reason"])
+    if instrument.get("history") is False and period != "day":
+        raise HTTPException(422, "该指数当前仅提供最新行情，历史 K 线尚未接入。")
+    if period.isdigit() and not instrument["minutes"]:
+        raise HTTPException(422, "该指数当前仅支持日、周、月、季、年K线。")
     if macd_fast >= macd_slow:
         raise HTTPException(422, "MACD 快线周期必须小于慢线周期。")
     try:
         base_period = period if period.isdigit() else "day"
-        data = load_market(base_period, refresh)
+        data = load_market(base_period, refresh, symbol=symbol)
     except RuntimeError as exc:
         raise HTTPException(503, str(exc)) from exc
+    if data.get("data_kind") == "snapshot":
+        return {"instrument": instrument, "period": period, "bars": [], "quote": data["quote"],
+                "meta": {k: v for k, v in data.items() if k not in ("rows", "quote")},
+                "parameters": {"boll": [], "ema": [], "macd": []}}
     raw = pd.DataFrame(data["rows"])
     raw["amount"] = pd.to_numeric(raw["amount"], errors="coerce")
     bars = aggregate(raw, period)
-    rows = calculate(bars, boll_period, boll_std, (ema1, ema2, ema3), (macd_fast, macd_slow, macd_signal))
+    rows = calculate(bars, boll_period, boll_std, (ema1, ema2, ema3, ema4, ema5), (macd_fast, macd_slow, macd_signal))
     last = data["rows"][-1]
     previous = data["rows"][-2]["close"] if len(data["rows"]) > 1 else None
     # Quote follows the raw source frequency; the UI retains the daily response for its header.
-    return {"instrument": {"symbol": symbol, "name": "上证指数", "type": "index", "exchange": "上海证券交易所"},
+    return {"instrument": instrument,
             "period": period, "bars": rows, "quote": {**last, "previous_close": previous,
             "change": last["close"] - previous if previous else None,
             "change_pct": (last["close"] / previous - 1) * 100 if previous else None},
             "meta": {k: v for k, v in data.items() if k != "rows"},
-            "parameters": {"boll": [boll_period, boll_std], "ema": [ema1, ema2, ema3], "macd": [macd_fast, macd_slow, macd_signal]}}
+            "parameters": {"boll": [boll_period, boll_std], "ema": [ema1, ema2, ema3, ema4, ema5], "macd": [macd_fast, macd_slow, macd_signal]}}
 
 
 DIST = Path(__file__).resolve().parents[1] / "dist"
