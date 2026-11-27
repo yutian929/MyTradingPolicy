@@ -1,0 +1,126 @@
+.app-header {
+  height: 76px;
+  background: white;
+  display: flex;
+  align-items: center;
+  padding: 0 36px;
+  border-bottom: 1px solid var(--border);
+  gap: 30px;
+}
+.brand {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+}
+.brand-mark {
+  height: 37px;
+  width: 37px;
+  background: #3267de;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  color: white;
+}
+.brand > span:last-child {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+}
+.brand small {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.19em;
+  color: #9aa5b4;
+  font-weight: 500;
+  margin-top: 4px;
+}
+.header-divider {
+  height: 27px;
+  width: 1px;
+  background: var(--border);
+}
+nav {
+  display: flex;
+  gap: 30px;
+  height: 100%;
+  align-items: center;
+}
+.nav-current {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  border-bottom: 2px solid var(--blue);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--blue);
+}
+.scope-label {
+  color: #929aa7;
+  font-size: 13px;
+}
+.header-right {
+  margin-left: auto;
+  display: flex;
+  gap: 22px;
+  align-items: center;
+}
+.edition {
+  color: #909baa;
+  font-size: 12px;
+}
+.avatar {
+  height: 31px;
+  width: 31px;
+  border-radius: 50%;
+  background: #edf2fc;
+  color: #5f77a6;
+  font-size: 11px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+}
+main {
+  max-width: 2560px;
+  margin: auto;
+  padding: 0 28px;
+}
+.breadcrumb {
+  height: 54px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: #919aa7;
+  font-size: 12px;
+}
+.breadcrumb strong {
+  color: #526074;
+  font-weight: 500;
+}
+.breadcrumb svg {
+  color: #b5bdc8;
+}
+.workspace-note {
+  margin-left: auto;
+  color: #a0a8b3;
+  letter-spacing: 0.1em;
+  font-size: 11px;
+}
+.market-workspace {
+  background: white;
+  border: 1px solid #e3e8ef;
+  border-radius: 9px;
+  box-shadow: 0 3px 14px #21385804;
+  overflow: hidden;
+}
+.page-footer {
+  display: flex;
+  justify-content: space-between;
+  padding: 14px 2px 18px;
+  color: #a6afbd;
+  font-size: 10px;
+}
+.page-footer a:hover {
+  text-decoration: underline;
+  color: #5075a9;
+}

@@ -10,24 +10,33 @@
 
 ## 本地运行
 
-需要 Python 3.10+、Node.js 20.19+。
+在项目根目录选择当前系统的入口。
+
+| 系统 | 启动方式 |
+| --- | --- |
+| Windows 10/11 | 双击 `start.cmd` |
+| macOS | 双击 `start.command` |
+| Linux | 在终端运行 `bash start.sh` |
+
+启动器会显示系统信息并检查依赖。首次使用或需要补装时，会列出安装提示；输入 `y` 并回车后才下载，直接回车取消。启动器可自行准备 uv、Python 3.12、项目专用的 Node.js/npm 和前后端依赖。首次安装需要联网。后续启动会复用本地环境并重新构建前端，以包含刚拉取的代码。
+
+启动成功后会打开 <http://127.0.0.1:8000>。无图形桌面的 Linux 会打印地址。保留启动窗口，按 Ctrl+C 停止服务。
+
+### 开发模式
+
+开发与普通启动共用 `.cache/launcher/runtime` 中的运行环境，依赖检查和安装确认流程相同。
 
 ```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-npm ci
-./scripts/start.sh
+# macOS / Linux
+bash start.sh --dev
 ```
 
-打开 <http://127.0.0.1:8000>。启动脚本先构建前端，再通过 FastAPI 同源提供页面和 API。
-若 Linux 提示 `ensurepip is not available`，安装对应版本的 `python3-venv` 后再创建虚拟环境。
-当前工作目录的 `.venv` 和前端依赖已安装，可直接运行启动脚本。
-
-开发模式：
-
-```bash
-./scripts/dev.sh
+```bat
+:: Windows
+start.cmd --dev
 ```
+
+原有 `scripts/start.sh` 和 `scripts/dev.sh` 继续作为兼容入口，分别转到普通启动和开发模式。
 
 前端 <http://127.0.0.1:5173>，后端 <http://127.0.0.1:8000>；Vite 将 `/api` 代理到后端。
 两个启动方式使用相同的 8000 端口，切换前请停止原服务。Ctrl+C 停止开发服务。
@@ -80,8 +89,8 @@ npm ci
 ## 验证
 
 ```bash
-.venv/bin/python -m pytest backend/tests -q
-npm run build
+.cache/launcher/runtime/bin/python -m pytest backend/tests -q
+PATH="$PWD/.cache/launcher/runtime/bin:$PATH" npm run build
 ```
 
 测试覆盖 BOLL 预热与总体标准差、EMA/MACD 递推、双倍 MACD 柱、周期聚合、缺失成交额、单位转换、API 参数校验与缓存降级。
@@ -98,12 +107,30 @@ backend/
   indicators.py    周期聚合与指标计算
   tests/           数值、数据口径、API 与缓存测试
 frontend/src/
-  main.tsx         行情页面与请求状态
+  main.tsx         React 挂载入口
+  App.tsx          页面布局、交互与请求状态
+  useMarket.ts     行情状态、切换、刷新与请求生命周期
+  api.ts           行情请求参数与响应处理
+  QuotePanel.tsx   指数报价摘要
+  IndexSelector.tsx 指数选择与搜索
+  instruments.ts  共享指数目录的类型与导出
+  settings.ts      本地指标设置读取与旧版迁移
+  exportCSV.ts     行情与指标 CSV 导出
   Chart.tsx        联动多面板图表
   Indicators.tsx   指标选择与参数编辑
   types.ts         类型、默认值与格式化
-  style.css        布局与响应式样式
-scripts/           开发和生产启动入口
+  style.css        样式导入入口
+  styles/          基础、布局、报价、图表、选择器、指标弹窗和响应式样式
+shared/
+  instruments.json 前后端共用的指数目录
+scripts/
+  launch.py        环境检查、前端构建与服务启动
+  start-windows.ps1 Windows 环境引导
+  start.sh         普通启动的兼容入口
+  dev.sh           开发模式的兼容入口
+start.sh           Linux / macOS 一键入口
+start.command      macOS 双击入口
+start.cmd          Windows 双击入口
 ```
 
 ## 参考与归属

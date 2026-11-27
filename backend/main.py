@@ -22,11 +22,21 @@ def instruments():
 
 
 @app.get("/api/market/{symbol}")
-def market(symbol: str, period: Period = "day", refresh: bool = False,
-           boll_period: int = Query(20, ge=2, le=250), boll_std: float = Query(2, ge=0.1, le=10),
-           ema1: int = Query(5, ge=1, le=250), ema2: int = Query(10, ge=1, le=250), ema3: int = Query(20, ge=1, le=250),
-           ema4: int = Query(50, ge=1, le=250), ema5: int = Query(200, ge=1, le=250),
-           macd_fast: int = Query(12, ge=1, le=100), macd_slow: int = Query(26, ge=2, le=250), macd_signal: int = Query(9, ge=1, le=100)):
+def market(
+    symbol: str,
+    period: Period = "day",
+    refresh: bool = False,
+    boll_period: int = Query(20, ge=2, le=250),
+    boll_std: float = Query(2, ge=0.1, le=10),
+    ema1: int = Query(5, ge=1, le=250),
+    ema2: int = Query(10, ge=1, le=250),
+    ema3: int = Query(20, ge=1, le=250),
+    ema4: int = Query(50, ge=1, le=250),
+    ema5: int = Query(200, ge=1, le=250),
+    macd_fast: int = Query(12, ge=1, le=100),
+    macd_slow: int = Query(26, ge=2, le=250),
+    macd_signal: int = Query(9, ge=1, le=100),
+):
     try:
         instrument = get_instrument(symbol)
     except ValueError as exc:
@@ -45,22 +55,44 @@ def market(symbol: str, period: Period = "day", refresh: bool = False,
     except RuntimeError as exc:
         raise HTTPException(503, str(exc)) from exc
     if data.get("data_kind") == "snapshot":
-        return {"instrument": instrument, "period": period, "bars": [], "quote": data["quote"],
-                "meta": {k: v for k, v in data.items() if k not in ("rows", "quote")},
-                "parameters": {"boll": [], "ema": [], "macd": []}}
+        return {
+            "instrument": instrument,
+            "period": period,
+            "bars": [],
+            "quote": data["quote"],
+            "meta": {k: v for k, v in data.items() if k not in ("rows", "quote")},
+            "parameters": {"boll": [], "ema": [], "macd": []},
+        }
     raw = pd.DataFrame(data["rows"])
     raw["amount"] = pd.to_numeric(raw["amount"], errors="coerce")
     bars = aggregate(raw, period)
-    rows = calculate(bars, boll_period, boll_std, (ema1, ema2, ema3, ema4, ema5), (macd_fast, macd_slow, macd_signal))
+    rows = calculate(
+        bars,
+        boll_period,
+        boll_std,
+        (ema1, ema2, ema3, ema4, ema5),
+        (macd_fast, macd_slow, macd_signal),
+    )
     last = data["rows"][-1]
     previous = data["rows"][-2]["close"] if len(data["rows"]) > 1 else None
     # Quote follows the raw source frequency; the UI retains the daily response for its header.
-    return {"instrument": instrument,
-            "period": period, "bars": rows, "quote": {**last, "previous_close": previous,
+    return {
+        "instrument": instrument,
+        "period": period,
+        "bars": rows,
+        "quote": {
+            **last,
+            "previous_close": previous,
             "change": last["close"] - previous if previous else None,
-            "change_pct": (last["close"] / previous - 1) * 100 if previous else None},
-            "meta": {k: v for k, v in data.items() if k != "rows"},
-            "parameters": {"boll": [boll_period, boll_std], "ema": [ema1, ema2, ema3, ema4, ema5], "macd": [macd_fast, macd_slow, macd_signal]}}
+            "change_pct": (last["close"] / previous - 1) * 100 if previous else None,
+        },
+        "meta": {k: v for k, v in data.items() if k != "rows"},
+        "parameters": {
+            "boll": [boll_period, boll_std],
+            "ema": [ema1, ema2, ema3, ema4, ema5],
+            "macd": [macd_fast, macd_slow, macd_signal],
+        },
+    }
 
 
 DIST = Path(__file__).resolve().parents[1] / "dist"

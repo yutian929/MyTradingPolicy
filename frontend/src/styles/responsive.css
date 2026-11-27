@@ -1,0 +1,269 @@
+@media (max-width: 800px) {
+  .breadcrumb > span,
+  .breadcrumb > svg {
+    flex-shrink: 0;
+  }
+  .index-picker {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: 108px;
+    width: auto;
+    max-width: none;
+  }
+  .index-options {
+    max-height: calc(100dvh - 285px);
+  }
+  .index-option {
+    gap: 7px;
+  }
+  .index-selector-trigger {
+    padding: 6px;
+  }
+}
+@media (min-width: 1800px) {
+  .chart-stage {
+    min-height: 610px;
+  }
+  .quote-panel {
+    gap: 65px;
+  }
+  .quote-metrics {
+    grid-template-columns: repeat(3, 190px);
+    gap: 18px 55px;
+  }
+  .app-header {
+    padding: 0 40px;
+  }
+  main {
+    padding: 0 32px;
+  }
+}
+@media (max-width: 1200px) {
+  .quote-panel {
+    gap: 25px;
+    padding: 20px;
+  }
+  .quote-metrics {
+    padding-left: 25px;
+    gap: 16px 24px;
+    grid-template-columns: repeat(3, minmax(100px, 1fr));
+    flex: 1;
+  }
+  .quote-context {
+    display: none;
+  }
+  .period-tabs {
+    gap: 0;
+  }
+  .period-tabs button {
+    padding: 0 10px;
+  }
+  .chart-toolbar {
+    padding: 0 12px;
+  }
+  .chart-tools {
+    gap: 2px;
+  }
+  .app-header {
+    padding: 0 24px;
+  }
+  main {
+    padding: 0 18px;
+  }
+}
+@media (max-width: 800px) {
+  .app-header {
+    height: 63px;
+    padding: 0 16px;
+    gap: 18px;
+  }
+  .brand > span:last-child {
+    font-size: 15px;
+  }
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+  .header-divider,
+  .scope-label,
+  .edition,
+  .workspace-note,
+  .hover-hint {
+    display: none;
+  }
+  .header-right {
+    gap: 0;
+  }
+  nav {
+    gap: 0;
+  }
+  .nav-current {
+    font-size: 12px;
+  }
+  main {
+    padding: 0 10px;
+  }
+  .breadcrumb {
+    height: 40px;
+    font-size: 11px;
+  }
+  .quote-panel {
+    align-items: flex-start;
+    gap: 18px;
+    flex-wrap: wrap;
+    padding: 18px 16px;
+  }
+  .instrument {
+    min-width: 240px;
+  }
+  .quote-metrics {
+    padding-left: 0;
+    border: 0;
+    gap: 12px 26px;
+    flex-basis: 100%;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .price-line > strong {
+    font-size: 31px;
+  }
+  .quote-time {
+    font-size: 10px;
+  }
+  .chart-toolbar {
+    height: auto;
+    min-height: 85px;
+    flex-wrap: wrap;
+    padding: 0 8px;
+    gap: 0;
+  }
+  .period-tabs {
+    height: 42px;
+    overflow: auto;
+    width: 100%;
+    gap: 0;
+  }
+  .period-tabs button {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .chart-tools {
+    height: 38px;
+    margin-left: auto;
+  }
+  .toolbar-separator {
+    margin: 0 6px;
+  }
+  .candle-info {
+    height: 35px;
+    gap: 12px;
+    padding: 0 12px;
+    font-size: 10px;
+    overflow: auto;
+  }
+  .candle-info > svg {
+    display: none;
+  }
+  .chart-stage {
+    height: 590px;
+    min-height: 450px;
+  }
+  .chart-legend {
+    font-size: 10px;
+    gap: 10px;
+    left: 9px;
+  }
+  .price-legend > div {
+    gap: 10px;
+  }
+  .chart-legend i {
+    font-size: 9px;
+  }
+  .chart-bottom {
+    padding: 0 10px;
+    gap: 5px;
+  }
+  .ranges {
+    gap: 2px;
+  }
+  .ranges > span {
+    display: none;
+  }
+  .ranges button {
+    padding: 5px 6px;
+  }
+  .reset-view {
+    font-size: 10px;
+  }
+  .timezone {
+    padding-left: 8px;
+    font-size: 10px;
+  }
+  .data-footer {
+    padding: 7px 11px;
+    height: auto;
+    min-height: 35px;
+    flex-wrap: wrap;
+    gap: 7px;
+    font-size: 9px;
+  }
+  .footer-hint {
+    display: none;
+  }
+  .page-footer {
+    font-size: 9px;
+    gap: 18px;
+    line-height: 1.7;
+  }
+  .indicator-dialog {
+    max-height: calc(100dvh - 24px);
+  }
+  .dialog-head {
+    padding: 19px;
+  }
+  .indicator-list {
+    padding: 0 19px;
+  }
+  .indicator-search {
+    margin-left: 19px;
+    margin-right: 19px;
+  }
+  .indicator-item > p {
+    margin-left: 0;
+    line-height: 1.8;
+  }
+  .parameter-fields {
+    margin-left: 0;
+    gap: 12px;
+  }
+  .indicator-name {
+    font-size: 12px;
+  }
+  .indicator-name small {
+    font-size: 9px;
+    margin-left: 6px;
+  }
+  .dialog-footer {
+    padding: 15px 19px;
+  }
+  .chart-legend {
+    max-width: calc(100% - 84px);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .price-legend {
+    max-width: calc(100% - 84px);
+  }
+  .price-legend div {
+    overflow: hidden;
+  }
+  .loading-badge {
+    top: 65px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin,
+  .is-loading svg {
+    animation: none;
+  }
+}

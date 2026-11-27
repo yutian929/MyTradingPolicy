@@ -1,8 +1,11 @@
 """The shared, index-only China market catalog is also consumed by the UI."""
+
 import json
 from pathlib import Path
 
-ITEMS = json.loads((Path(__file__).resolve().parents[1] / "shared/instruments.json").read_text())
+ITEMS = json.loads(
+    (Path(__file__).resolve().parents[1] / "shared/instruments.json").read_text()
+)
 INSTRUMENTS = {item["symbol"]: item for item in ITEMS}
 
 

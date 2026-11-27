@@ -12,7 +12,11 @@ from .instruments import INSTRUMENTS, get_instrument
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = Path(os.environ.get("MARKET_CACHE_DIR", ROOT / ".cache" / "market"))
-LOCKS = {(s, p): threading.Lock() for s in INSTRUMENTS for p in ["day", "5", "15", "30", "60"]}
+LOCKS = {
+    (s, p): threading.Lock()
+    for s in INSTRUMENTS
+    for p in ["day", "5", "15", "30", "60"]
+}
 log = logging.getLogger(__name__)
 
 
@@ -35,17 +39,27 @@ def load_market(period: str, refresh: bool = False, symbol: str = "sh000001") ->
         age = time.time() - path.stat().st_mtime if cached else float("inf")
         ttl = 300 if period == "day" else 60
         # Concurrent refreshes share the first completed request.
-        if cached and ((not refresh and age < ttl) or path.stat().st_mtime >= requested_at):
+        if cached and (
+            (not refresh and age < ttl) or path.stat().st_mtime >= requested_at
+        ):
             return {**cached, "cache_status": "cached", "warning": None}
-        providers = ["eastmoney", "tencent"] if period == "day" else ["eastmoney", "sina"]
+        providers = (
+            ["eastmoney", "tencent"] if period == "day" else ["eastmoney", "sina"]
+        )
         if symbol.startswith("csi"):
             providers = ["eastmoney"]
         if symbol == "spcllhcp":
             providers = ["yahoo"]
         for provider in providers:
             try:
-                result = subprocess.run([sys.executable, "-m", "backend.fetch", provider, period, symbol],
-                                        cwd=ROOT, capture_output=True, text=True, timeout=25, check=True)
+                result = subprocess.run(
+                    [sys.executable, "-m", "backend.fetch", provider, period, symbol],
+                    cwd=ROOT,
+                    capture_output=True,
+                    text=True,
+                    timeout=25,
+                    check=True,
+                )
                 data = {**json.loads(result.stdout), "fetched_at": now()}
                 CACHE.mkdir(parents=True, exist_ok=True)
                 temp = path.with_suffix(".tmp")
@@ -53,7 +67,16 @@ def load_market(period: str, refresh: bool = False, symbol: str = "sh000001") ->
                 temp.replace(path)
                 return {**data, "cache_status": "fresh", "warning": None}
             except (subprocess.SubprocessError, ValueError, OSError) as exc:
-                log.warning("Market source %s (%s) unavailable: %s", provider, period, type(exc).__name__)
+                log.warning(
+                    "Market source %s (%s) unavailable: %s",
+                    provider,
+                    period,
+                    type(exc).__name__,
+                )
         if cached:
-            return {**cached, "cache_status": "stale", "warning": "行情源暂时不可用，当前显示上次成功获取的缓存数据。"}
+            return {
+                **cached,
+                "cache_status": "stale",
+                "warning": "行情源暂时不可用，当前显示上次成功获取的缓存数据。",
+            }
         raise RuntimeError("行情源暂时不可用，请稍后重试。首次加载需要连接行情服务。")
