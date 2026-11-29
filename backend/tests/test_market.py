@@ -121,6 +121,73 @@ def test_fresh_cache_skips_network(tmp_path,monkeypatch):
         call.assert_not_called()
 
 
+def test_expired_cache_fetches_overlap_and_merges_by_timestamp(tmp_path, monkeypatch):
+    monkeypatch.setattr(market_module, 'CACHE', tmp_path)
+    cached = sample()
+    path = tmp_path / 'sh000001-day.json'
+    path.write_text(json.dumps(cached))
+    os.utime(path, (1, 1))
+    replacement = {**cached['rows'][-1], 'close': 999, 'high': 1001}
+    addition = {
+        'time': '2025-03-01', 'open': 1000, 'high': 1003, 'low': 998,
+        'close': 1002, 'volume': 120, 'amount': None,
+    }
+    update = {
+        'rows': [replacement, addition], 'source': 'AKShare · 东方财富',
+        'provider': 'eastmoney', 'volume_unit': '手', 'amount_unit': '元',
+    }
+    with patch.object(
+        market_module.subprocess,
+        'run',
+        return_value=SimpleNamespace(stdout=json.dumps(update)),
+    ) as worker:
+        result = market_module.load_market('day')
+    assert len(result['rows']) == len(cached['rows']) + 1
+    assert result['rows'][-2]['close'] == 999
+    assert result['rows'][-1]['time'] == '2025-03-01'
+    assert result['update_mode'] == 'incremental'
+    assert worker.call_args.args[0][-1] == market_module.incremental_start(cached, 'day')
+    assert json.loads(path.read_text())['rows'] == result['rows']
+
+
+def test_one_minute_incremental_cache_keeps_latest_session_only():
+    cached = {'rows': [
+        {'time': '2025-02-24 15:00:00', 'close': 100},
+        {'time': '2025-02-25 09:30:00', 'close': 101},
+    ]}
+    update = {'rows': [
+        {'time': '2025-02-25 09:30:00', 'close': 102},
+        {'time': '2025-02-25 09:31:00', 'close': 103},
+    ]}
+    result = market_module.merge_rows(cached, update, '1')
+    assert result['rows'] == [
+        {'time': '2025-02-25 09:30:00', 'close': 102},
+        {'time': '2025-02-25 09:31:00', 'close': 103},
+    ]
+
+
+def test_incremental_failure_rebuilds_full_cache_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(market_module, 'CACHE', tmp_path)
+    cached = sample()
+    path = tmp_path / 'csiH30269-day.json'
+    path.write_text(json.dumps(cached))
+    rebuilt = {**sample(), 'rows': sample()['rows'][-5:]}
+    with patch.object(
+        market_module.subprocess,
+        'run',
+        side_effect=[
+            subprocess.SubprocessError,
+            SimpleNamespace(stdout=json.dumps(rebuilt)),
+        ],
+    ) as worker:
+        result = market_module.load_market('day', refresh=True, symbol='csiH30269')
+    assert worker.call_count == 2
+    assert len(worker.call_args_list[0].args[0]) == 7
+    assert len(worker.call_args_list[1].args[0]) == 6
+    assert result['rows'] == rebuilt['rows']
+    assert result.get('update_mode') is None
+
+
 def test_legacy_tencent_amount_is_volume_not_turnover():
     frame=prices([100,110]).rename(columns={'time':'date'}).drop(columns='volume')
     frame['amount']=[12345,67890]

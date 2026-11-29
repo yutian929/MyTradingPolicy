@@ -130,9 +130,19 @@ def parse_history(payload: dict, instrument: dict) -> dict:
             'volume_unit': '股', 'amount_unit': '美元'}
 
 
-def fetch_history(instrument: dict) -> dict:
+def fetch_history(instrument: dict, since: str | None = None) -> dict:
     url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + quote(instrument['yahoo_symbol'], safe='')
-    response = requests.get(url, params={'range': '10y', 'interval': '1d'},
+    params = {'range': '10y', 'interval': '1d'}
+    if since:
+        start = datetime.strptime(since[:10], '%Y-%m-%d').replace(
+            tzinfo=ZoneInfo(instrument['timezone'])
+        )
+        params = {
+            'period1': int(start.timestamp()),
+            'period2': int(datetime.now(ZoneInfo(instrument['timezone'])).timestamp()) + 86400,
+            'interval': '1d',
+        }
+    response = requests.get(url, params=params,
                             headers={'User-Agent': 'MyTradingPolicy/0.1', 'Accept': 'application/json'}, timeout=15)
     response.raise_for_status()
     return parse_history(response.json(), instrument)

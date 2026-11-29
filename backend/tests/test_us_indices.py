@@ -9,7 +9,7 @@ import pytest
 from backend import market as market_module
 from backend.instruments import get_instrument
 from backend.main import app
-from backend.yahoo import parse_history
+from backend.yahoo import fetch_history, parse_history
 
 
 @pytest.fixture
@@ -69,3 +69,14 @@ def test_us_provider_and_caches_are_separate(history, tmp_path, monkeypatch):
         assert worker.call_args.args[0][-3:] == ['yahoo', 'day', 'usgspc']
         assert (tmp_path / 'usgspc-day.json').exists()
         assert not (tmp_path / 'sh000001-day.json').exists()
+
+
+def test_us_incremental_history_uses_timestamp_window(history):
+    instrument = get_instrument('usgspc')
+    with patch('backend.yahoo.requests.get') as get:
+        get.return_value.json.return_value = history
+        fetch_history(instrument, since='2026-07-01')
+        parameters = get.call_args.kwargs['params']
+        assert parameters['interval'] == '1d'
+        assert parameters['period2'] > parameters['period1']
+        assert 'range' not in parameters

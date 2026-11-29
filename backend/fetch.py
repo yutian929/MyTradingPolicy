@@ -1,6 +1,7 @@
 """Isolated AKShare worker: parent bounds provider execution with a timeout."""
 
 import contextlib
+from datetime import datetime
 import json
 import sys
 import pandas as pd
@@ -12,7 +13,12 @@ def api(current: str, legacy: str):
     return getattr(ak, current, None) or getattr(ak, legacy)
 
 
-def fetch(provider: str, period: str, symbol: str = "sh000001") -> dict:
+def fetch(
+    provider: str,
+    period: str,
+    symbol: str = "sh000001",
+    since: str | None = None,
+) -> dict:
     instrument = get_instrument(symbol)
     if not instrument["available"] or (period != "day" and not instrument["minutes"]):
         raise ValueError("该指数暂不支持所请求的行情频率")
@@ -20,7 +26,7 @@ def fetch(provider: str, period: str, symbol: str = "sh000001") -> dict:
         if provider != "yahoo" or period != "day":
             raise ValueError("该指数当前仅支持 Yahoo 日线行情")
         from .yahoo import fetch_history
-        return fetch_history(instrument)
+        return fetch_history(instrument, since=since)
     if symbol == "spcllhcp":
         if provider != "yahoo" or period != "day":
             raise ValueError("标普指数当前仅支持最新行情")
@@ -35,9 +41,13 @@ def fetch(provider: str, period: str, symbol: str = "sh000001") -> dict:
                 frame["amount"] = float("nan")
             volume_unit = "股"
         elif period != "day":
-            frame = api("index_zh_hist_min_em", "index_zh_a_hist_min_em")(
-                symbol=instrument["code"], period=period
-            )
+            parameters = {"symbol": instrument["code"], "period": period}
+            if since:
+                parameters.update(
+                    start_date=since,
+                    end_date=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                )
+            frame = api("index_zh_hist_min_em", "index_zh_a_hist_min_em")(**parameters)
             frame = frame.rename(
                 columns={
                     "时间": "date",
@@ -51,13 +61,19 @@ def fetch(provider: str, period: str, symbol: str = "sh000001") -> dict:
             )
             volume_unit = "手"
         elif provider == "eastmoney":
+            start_date = since[:10].replace("-", "") if since else "20150101"
             frame = api("index_zh_daily_em", "stock_zh_index_daily_em")(
-                symbol=symbol, start_date="20150101"
+                symbol=symbol,
+                start_date=start_date,
+                end_date=datetime.now().strftime("%Y%m%d"),
             )
             volume_unit = "手"
         elif provider == "tencent":
+            start_date = since[:10].replace("-", "") if since else "20150101"
             frame = api("index_zh_daily_tx", "stock_zh_index_daily_tx")(
-                symbol=symbol, start_date="20150101"
+                symbol=symbol,
+                start_date=start_date,
+                end_date=datetime.now().strftime("%Y%m%d"),
             )
             if "volume" not in frame:
                 # AKShare 1.18 names Tencent volume in lots 'amount'. It is NOT turnover.
@@ -111,6 +127,7 @@ if __name__ == "__main__":
                 sys.argv[1],
                 sys.argv[2],
                 sys.argv[3] if len(sys.argv) > 3 else "sh000001",
+                sys.argv[4] if len(sys.argv) > 4 else None,
             ),
             ensure_ascii=False,
             allow_nan=False,

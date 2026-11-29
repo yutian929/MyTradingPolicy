@@ -89,4 +89,26 @@ def test_worker_receives_selected_index_code():
     with patch('backend.fetch.api') as resolver:
         resolver.return_value.return_value = frame
         fetch('tencent', 'day', 'sz399986')
-        resolver.return_value.assert_called_once_with(symbol='sz399986', start_date='20150101')
+        parameters = resolver.return_value.call_args.kwargs
+        assert parameters['symbol'] == 'sz399986'
+        assert parameters['start_date'] == '20150101'
+        assert len(parameters['end_date']) == 8
+
+
+def test_incremental_worker_requests_only_overlap_window():
+    frame = prices().rename(columns={'time': 'date'})
+    with patch('backend.fetch.api') as resolver:
+        resolver.return_value.return_value = frame
+        fetch('eastmoney', 'day', 'sh000001', '2025-02-15')
+        parameters = resolver.return_value.call_args.kwargs
+        assert parameters['start_date'] == '20250215'
+    minute = frame.rename(columns={
+        'date': '时间', 'open': '开盘', 'high': '最高', 'low': '最低',
+        'close': '收盘', 'volume': '成交量', 'amount': '成交额',
+    })
+    with patch('backend.fetch.api') as resolver:
+        resolver.return_value.return_value = minute
+        fetch('eastmoney', '5', 'sh000001', '2025-02-20 09:30:00')
+        parameters = resolver.return_value.call_args.kwargs
+        assert parameters['start_date'] == '2025-02-20 09:30:00'
+        assert parameters['period'] == '5'

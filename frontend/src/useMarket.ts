@@ -3,6 +3,15 @@ import { fetchMarket } from "./api";
 import { INDEXES, type Instrument } from "./instruments";
 import type { Bar, Market, Period, Settings } from "./types";
 
+type CachedMarket = { data: Market; storedAt: number };
+const FRONTEND_CACHE_LIMIT = 30;
+
+function cacheLifetime(period: Period) {
+  if (period === "1") return 15_000;
+  if (/^\d/.test(period)) return 60_000;
+  return 300_000;
+}
+
 function isChinaTradingSession() {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "Asia/Shanghai",
@@ -29,7 +38,7 @@ export function useMarket(settings: Settings) {
       return INDEXES[0];
     }
   });
-  const [period, setPeriod] = useState<Period>("day");
+  const [period, setPeriodState] = useState<Period>("day");
   const [data, setData] = useState<Market | null>(null);
   const [daily, setDaily] = useState<Market | null>(null);
   const [loading, setLoading] = useState(true);
@@ -43,13 +52,34 @@ export function useMarket(settings: Settings) {
     [selected.market]: selected,
   });
   const paramKey = JSON.stringify([settings.boll, settings.ema, settings.macd]);
+  const responseCache = useRef(new Map<string, CachedMarket>());
+  const cacheKey = (symbol: string, nextPeriod: Period) =>
+    `${symbol}:${nextPeriod}:${paramKey}`;
+  const remember = (key: string, result: Market) => {
+    responseCache.current.delete(key);
+    responseCache.current.set(key, { data: result, storedAt: Date.now() });
+    while (responseCache.current.size > FRONTEND_CACHE_LIMIT) {
+      const oldest = responseCache.current.keys().next().value;
+      if (oldest == null) break;
+      responseCache.current.delete(oldest);
+    }
+  };
   useEffect(() => {
     const controller = new AbortController();
     let live = true;
     const automaticRefresh = automaticRefreshRef.current;
     automaticRefreshRef.current = false;
-    if (!automaticRefresh) setLoading(true);
-    loadingRef.current = true;
+    const forceRefresh = refreshRef.current;
+    refreshRef.current = false;
+    const key = cacheKey(selected.symbol, period);
+    const cached = responseCache.current.get(key);
+    if (cached) {
+      setData(cached.data);
+      if (!/^\d/.test(period)) setDaily(cached.data);
+      responseCache.current.delete(key);
+      responseCache.current.set(key, cached);
+    }
+    if (!automaticRefresh && !cached) setLoading(true);
     setError("");
     setHover(null);
     if (!selected.available) {
@@ -57,8 +87,16 @@ export function useMarket(settings: Settings) {
       loadingRef.current = false;
       return;
     }
-    const forceRefresh = refreshRef.current;
-    refreshRef.current = false;
+    if (
+      cached &&
+      !forceRefresh &&
+      Date.now() - cached.storedAt < cacheLifetime(period)
+    ) {
+      setLoading(false);
+      loadingRef.current = false;
+      return () => controller.abort();
+    }
+    loadingRef.current = true;
     const timer = setTimeout(() => controller.abort(), 65000);
     fetchMarket(
       selected.symbol,
@@ -69,6 +107,7 @@ export function useMarket(settings: Settings) {
     )
       .then((result: Market) => {
         if (live) {
+          remember(key, result);
           setData(result);
           if (!/^\d/.test(period)) setDaily(result);
         }
@@ -121,17 +160,25 @@ export function useMarket(settings: Settings) {
     refreshRef.current = true;
     setRevision((v) => v + 1);
   };
+  const setPeriod = (nextPeriod: Period) => {
+    if (nextPeriod === period) return;
+    const cached = responseCache.current.get(cacheKey(selected.symbol, nextPeriod));
+    if (cached) setData(cached.data);
+    setLoading(!cached && selected.available);
+    setPeriodState(nextPeriod);
+  };
   const selectIndex = (item: Instrument) => {
     if (item.symbol === selected.symbol) return;
     setSelected(item);
     marketSelections.current[item.market] = item;
-    setData(null);
-    setDaily(null);
+    const cached = responseCache.current.get(cacheKey(item.symbol, "day"));
+    setData(cached?.data ?? null);
+    setDaily(cached?.data ?? null);
     setHover(null);
     setError("");
-    setLoading(item.available);
+    setLoading(item.available && !cached);
     // Start with a daily summary for every newly selected index.
-    setPeriod("day");
+    setPeriodState("day");
     refreshRef.current = false;
     try {
       localStorage.setItem("index-studio-symbol", item.symbol);

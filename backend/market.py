@@ -6,7 +6,7 @@ import subprocess
 import sys
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from .instruments import INSTRUMENTS, get_instrument
 
@@ -22,6 +22,36 @@ log = logging.getLogger(__name__)
 
 def now():
     return datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(timespec="seconds")
+
+
+def incremental_start(cached: dict | None, period: str) -> str | None:
+    """Return a safe overlap window so providers can correct their latest bars."""
+    if not cached or not cached.get("rows"):
+        return None
+    try:
+        latest = datetime.fromisoformat(str(cached["rows"][-1]["time"]))
+    except (KeyError, TypeError, ValueError):
+        return None
+    overlap = timedelta(days=10)
+    start = latest - overlap
+    return (
+        start.strftime("%Y-%m-%d")
+        if period == "day"
+        else start.strftime("%Y-%m-%d %H:%M:%S")
+    )
+
+
+def merge_rows(cached: dict | None, update: dict, period: str) -> dict:
+    if not cached or not cached.get("rows") or not update.get("rows"):
+        return update
+    rows = {str(row["time"]): row for row in cached["rows"]}
+    rows.update({str(row["time"]): row for row in update["rows"]})
+    merged = [rows[key] for key in sorted(rows)]
+    if period == "1":
+        # One-minute time sharing only retains the latest trading session.
+        latest_day = str(merged[-1]["time"])[:10]
+        merged = [row for row in merged if str(row["time"]).startswith(latest_day)]
+    return {**update, "rows": merged, "update_mode": "incremental"}
 
 
 def load_market(period: str, refresh: bool = False, symbol: str = "sh000001") -> dict:
@@ -50,29 +80,55 @@ def load_market(period: str, refresh: bool = False, symbol: str = "sh000001") ->
             providers = ["eastmoney"]
         if symbol == "spcllhcp" or instrument.get("yahoo_symbol"):
             providers = ["yahoo"]
-        for provider in providers:
-            try:
-                result = subprocess.run(
-                    [sys.executable, "-m", "backend.fetch", provider, period, symbol],
-                    cwd=ROOT,
-                    capture_output=True,
-                    text=True,
-                    timeout=25,
-                    check=True,
-                )
-                data = {**json.loads(result.stdout), "fetched_at": now()}
-                CACHE.mkdir(parents=True, exist_ok=True)
-                temp = path.with_suffix(".tmp")
-                temp.write_text(json.dumps(data, ensure_ascii=False))
-                temp.replace(path)
-                return {**data, "cache_status": "fresh", "warning": None}
-            except (subprocess.SubprocessError, ValueError, OSError) as exc:
-                log.warning(
-                    "Market source %s (%s) unavailable: %s",
-                    provider,
-                    period,
-                    type(exc).__name__,
-                )
+        since = incremental_start(cached, period)
+        # If an upstream rejects a range or a cache cannot be merged, rebuild once.
+        for request_since in ([since, None] if since else [None]):
+            for provider in providers:
+                try:
+                    command = [
+                        sys.executable,
+                        "-m",
+                        "backend.fetch",
+                        provider,
+                        period,
+                        symbol,
+                    ]
+                    if request_since:
+                        command.append(request_since)
+                    result = subprocess.run(
+                        command,
+                        cwd=ROOT,
+                        capture_output=True,
+                        text=True,
+                        timeout=25,
+                        check=True,
+                    )
+                    update = json.loads(result.stdout)
+                    refreshed = (
+                        merge_rows(cached, update, period)
+                        if request_since
+                        else update
+                    )
+                    data = {**refreshed, "fetched_at": now()}
+                    CACHE.mkdir(parents=True, exist_ok=True)
+                    temp = path.with_suffix(".tmp")
+                    temp.write_text(json.dumps(data, ensure_ascii=False))
+                    temp.replace(path)
+                    return {**data, "cache_status": "fresh", "warning": None}
+                except (
+                    subprocess.SubprocessError,
+                    KeyError,
+                    TypeError,
+                    ValueError,
+                    OSError,
+                ) as exc:
+                    log.warning(
+                        "Market source %s (%s, %s) unavailable: %s",
+                        provider,
+                        period,
+                        "incremental" if request_since else "full",
+                        type(exc).__name__,
+                    )
         if cached:
             return {
                 **cached,
