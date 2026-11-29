@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Search, Star, X } from "lucide-react";
+import { Check, ChevronDown, Search, X } from "lucide-react";
 import { INDEXES, type Instrument } from "./instruments";
 
 const categories = ["宽基指数", "行业指数", "主题指数", "风格指数", "策略指数"];
@@ -30,7 +30,8 @@ export function IndexSelector({
     return () => document.removeEventListener("pointerdown", dismiss);
   }, [open]);
   const needle = query.trim().toLowerCase();
-  const results = INDEXES.filter((item) =>
+  const marketIndexes = INDEXES.filter((item) => item.market === selected.market);
+  const results = marketIndexes.filter((item) =>
     `${item.name} ${item.code} ${item.category} ${item.description}`
       .toLowerCase()
       .includes(needle),
@@ -122,12 +123,12 @@ export function IndexSelector({
           id="index-picker"
           className="index-picker"
           role="dialog"
-          aria-label="选择中国市场指数"
+          aria-label={`选择${selected.market}指数`}
         >
           <div className="index-picker-heading">
             <div>
-              <b>中国市场</b>
-              <span>{INDEXES.length} 条指数 · 按大类选择</span>
+              <b>{selected.market}</b>
+              <span>{marketIndexes.length} 条指数 · 按大类选择</span>
             </div>
             <button
               type="button"
@@ -149,15 +150,6 @@ export function IndexSelector({
             />
           </label>
           <div className="index-options">
-            {!needle && (
-              <section className="index-group">
-                <h2>
-                  <Star size={13} />
-                  重点关注
-                </h2>
-                {INDEXES.filter((i) => i.featured).map(option)}
-              </section>
-            )}
             {categories.map((category) => {
               const items = results.filter(
                 (item) => item.category === category,

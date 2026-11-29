@@ -9,16 +9,19 @@ from backend.fetch import fetch
 from backend.tests.test_market import prices, sample
 
 
-def test_catalog_is_china_indices_only_and_includes_sp_price_index():
+def test_catalog_is_indices_only_and_includes_both_markets():
     data = TestClient(app).get('/api/instruments').json()
     items = data['items']
     assert data['supported_types'] == ['index']
-    assert len(items) == len({i['symbol'] for i in items}) == 27
-    assert {i['market'] for i in items} == {'中国市场'}
+    assert len(items) == len({i['symbol'] for i in items}) == 33
+    assert sum(i['market'] == '中国市场' for i in items) == 27
+    assert sum(i['market'] == '美国市场' for i in items) == 6
+    assert {i['market'] for i in items} == {'中国市场', '美国市场'}
+    assert {i['code'] for i in items if i['market'] == '美国市场'} == {'^GSPC', '^DJI', '^IXIC', '^NDX', '^RUT', '^SOX'}
     assert {i['type'] for i in items} == {'index'}
     assert len({i['category'] for i in items}) == 5
     sp = next(i for i in items if i['code'] == 'SPCLLHCP')
-    assert sp['featured'] and sp['total_return_code'] == 'SPCLLHCT'
+    assert sp['total_return_code'] == 'SPCLLHCT'
     assert not any(i['code'] == '515450' for i in items)
 
 
@@ -42,6 +45,7 @@ def test_unsupported_sp_history_and_csi_minutes_never_request_other_instruments(
             assert sp.status_code == 422
             assert '最新行情' in sp.json()['detail']
         assert client.get('/api/market/csiH30269?period=5').status_code == 422
+        assert client.get('/api/market/usgspc?period=5').status_code == 422
         loader.assert_not_called()
 
 

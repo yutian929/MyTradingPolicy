@@ -64,6 +64,7 @@ def market(
             "parameters": {"boll": [], "ema": [], "macd": []},
         }
     raw = pd.DataFrame(data["rows"])
+    raw["volume"] = pd.to_numeric(raw["volume"], errors="coerce")
     raw["amount"] = pd.to_numeric(raw["amount"], errors="coerce")
     bars = aggregate(raw, period)
     rows = calculate(

@@ -11,7 +11,6 @@
     "publisher": "上交所 / 中证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -28,7 +27,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -45,7 +43,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -62,7 +59,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -79,7 +75,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": false,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -96,7 +91,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -113,7 +107,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -130,7 +123,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -147,7 +139,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -164,7 +155,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -181,7 +171,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -198,7 +187,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": false,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -215,7 +203,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -232,7 +219,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -249,7 +235,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -266,7 +251,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -283,7 +267,6 @@
     "publisher": "国证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -300,7 +283,6 @@
     "publisher": "国证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -317,7 +299,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -334,7 +315,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": false,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -351,7 +331,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": false,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -368,7 +347,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": false,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -385,7 +363,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": false,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -402,7 +379,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": false,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -419,7 +395,6 @@
     "publisher": "国证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -436,7 +411,6 @@
     "publisher": "中证指数",
     "available": true,
     "minutes": true,
-    "featured": false,
     "unavailable_reason": "",
     "source_url": "",
     "total_return_code": ""
@@ -454,9 +428,122 @@
     "available": true,
     "history": false,
     "minutes": false,
-    "featured": true,
     "unavailable_reason": "",
     "source_url": "https://www.spglobal.com/spdji/zh/indices/dividends-factors/sp-china-a-share-largecap-low-volatility-high-dividend-50-index/",
     "total_return_code": "SPCLLHCT"
+  },
+  {
+    "symbol": "usgspc",
+    "code": "^GSPC",
+    "name": "标普500",
+    "category": "宽基指数",
+    "description": "美国大型公司",
+    "market": "美国市场",
+    "type": "index",
+    "currency": "美元",
+    "publisher": "标普道琼斯指数",
+    "available": true,
+    "history": true,
+    "minutes": false,
+    "unavailable_reason": "",
+    "source_url": "https://finance.yahoo.com/quote/%5EGSPC/",
+    "total_return_code": "",
+    "yahoo_symbol": "^GSPC",
+    "timezone": "America/New_York"
+  },
+  {
+    "symbol": "usdji",
+    "code": "^DJI",
+    "name": "道琼斯工业平均指数",
+    "category": "宽基指数",
+    "description": "30家大型蓝筹公司",
+    "market": "美国市场",
+    "type": "index",
+    "currency": "美元",
+    "publisher": "标普道琼斯指数",
+    "available": true,
+    "history": true,
+    "minutes": false,
+    "unavailable_reason": "",
+    "source_url": "https://finance.yahoo.com/quote/%5EDJI/",
+    "total_return_code": "",
+    "yahoo_symbol": "^DJI",
+    "timezone": "America/New_York"
+  },
+  {
+    "symbol": "usixic",
+    "code": "^IXIC",
+    "name": "纳斯达克综合指数",
+    "category": "宽基指数",
+    "description": "纳斯达克上市股票整体",
+    "market": "美国市场",
+    "type": "index",
+    "currency": "美元",
+    "publisher": "纳斯达克",
+    "available": true,
+    "history": true,
+    "minutes": false,
+    "unavailable_reason": "",
+    "source_url": "https://finance.yahoo.com/quote/%5EIXIC/",
+    "total_return_code": "",
+    "yahoo_symbol": "^IXIC",
+    "timezone": "America/New_York"
+  },
+  {
+    "symbol": "usndx",
+    "code": "^NDX",
+    "name": "纳斯达克100",
+    "category": "宽基指数",
+    "description": "大型非金融公司 · 科技权重较高",
+    "market": "美国市场",
+    "type": "index",
+    "currency": "美元",
+    "publisher": "纳斯达克",
+    "available": true,
+    "history": true,
+    "minutes": false,
+    "unavailable_reason": "",
+    "source_url": "https://finance.yahoo.com/quote/%5ENDX/",
+    "total_return_code": "",
+    "yahoo_symbol": "^NDX",
+    "timezone": "America/New_York"
+  },
+  {
+    "symbol": "usrut",
+    "code": "^RUT",
+    "name": "罗素2000",
+    "category": "宽基指数",
+    "description": "美国小盘公司",
+    "market": "美国市场",
+    "type": "index",
+    "currency": "美元",
+    "publisher": "富时罗素",
+    "available": true,
+    "history": true,
+    "minutes": false,
+    "unavailable_reason": "",
+    "source_url": "https://finance.yahoo.com/quote/%5ERUT/",
+    "total_return_code": "",
+    "yahoo_symbol": "^RUT",
+    "timezone": "America/New_York"
+  },
+  {
+    "symbol": "ussox",
+    "code": "^SOX",
+    "name": "费城半导体指数",
+    "category": "行业指数",
+    "description": "半导体产业",
+    "market": "美国市场",
+    "type": "index",
+    "currency": "美元",
+    "publisher": "纳斯达克",
+    "available": true,
+    "history": true,
+    "minutes": false,
+    "unavailable_reason": "",
+    "source_url": "https://finance.yahoo.com/quote/%5ESOX/",
+    "total_return_code": "",
+    "yahoo_symbol": "^SOX",
+    "timezone": "America/New_York"
   }
 ]

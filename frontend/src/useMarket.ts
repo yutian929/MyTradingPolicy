@@ -23,6 +23,9 @@ export function useMarket(settings: Settings) {
   const [revision, setRevision] = useState(0);
   const [hover, setHover] = useState<Bar | null>(null);
   const refreshRef = useRef(false);
+  const marketSelections = useRef<Record<string, Instrument>>({
+    [selected.market]: selected,
+  });
   const paramKey = JSON.stringify([settings.boll, settings.ema, settings.macd]);
   useEffect(() => {
     const controller = new AbortController();
@@ -84,6 +87,7 @@ export function useMarket(settings: Settings) {
   const selectIndex = (item: Instrument) => {
     if (item.symbol === selected.symbol) return;
     setSelected(item);
+    marketSelections.current[item.market] = item;
     setData(null);
     setDaily(null);
     setHover(null);
@@ -99,6 +103,7 @@ export function useMarket(settings: Settings) {
   return {
     selected,
     selectIndex,
+    marketSelections,
     period,
     setPeriod,
     activeData,

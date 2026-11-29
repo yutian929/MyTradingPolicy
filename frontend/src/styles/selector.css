@@ -2,6 +2,32 @@
   position: relative;
   min-width: 0;
 }
+.market-selector {
+  position: relative;
+  flex-shrink: 0;
+}
+.market-selector select {
+  appearance: none;
+  background: #edf2fc;
+  color: #3267de;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  padding: 7px 25px 7px 10px;
+  cursor: pointer;
+}
+.market-selector > svg {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: #3267de;
+}
+.market-selector select:focus-visible {
+  outline: 2px solid #557aff;
+  outline-offset: 2px;
+}
 .index-selector-trigger {
   display: flex;
   align-items: center;

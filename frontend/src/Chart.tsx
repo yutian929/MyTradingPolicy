@@ -49,6 +49,7 @@ export function Chart({
   const hoverRef = useRef(onHover);
   hoverRef.current = onHover;
   const active = settings.enabled;
+  const showVolume = active.includes("VOL") && data.bars.some((bar) => bar.volume != null);
   useEffect(() => {
     if (!host.current) return;
     const bars = data.bars;
@@ -150,7 +151,7 @@ export function Chart({
     let volumePane = -1,
       macdPane = -1,
       next = 1;
-    if (active.includes("VOL")) {
+    if (showVolume) {
       volumePane = next++;
       const vol = chart.addSeries(
         HistogramSeries,
@@ -162,7 +163,7 @@ export function Chart({
         volumePane,
       );
       vol.setData(
-        bars.map((b) => ({
+        bars.map((b) => b.volume == null ? { time: toTime(b.time) } : ({
           time: toTime(b.time),
           value: b.volume,
           color: b.close >= b.open ? red : green,
@@ -290,11 +291,11 @@ export function Chart({
           </div>
         )}
       </div>
-      {active.includes("VOL") && (
+      {showVolume && (
         <div className="chart-legend" style={{ top: tops.volume + 8 }}>
           <b>VOL</b>
           <span style={{ color: current.close >= current.open ? red : green }}>
-            {compact(current.volume)}手
+            {compact(current.volume)}{current.volume == null ? "" : data.meta.volume_unit ?? "手"}
           </span>
           <i>成交量</i>
         </div>

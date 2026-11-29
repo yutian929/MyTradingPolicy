@@ -1,5 +1,4 @@
-"""The shared, index-only China market catalog is also consumed by the UI."""
-
+"""The shared, index-only market catalog is also consumed by the UI."""
 import json
 from pathlib import Path
 
@@ -13,4 +12,4 @@ def get_instrument(symbol: str) -> dict:
     try:
         return INSTRUMENTS[symbol]
     except KeyError:
-        raise ValueError("未收录该指数，请从中国市场指数列表中选择。") from None
+        raise ValueError("未收录该指数，请从市场指数列表中选择。") from None

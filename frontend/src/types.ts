@@ -15,7 +15,7 @@ export type Bar = {
   high: number;
   low: number;
   close: number;
-  volume: number;
+  volume: number | null;
   amount: number | null;
   boll_mid: number | null;
   boll_upper: number | null;
@@ -58,6 +58,9 @@ export type Market = {
     warning: string | null;
     data_kind?: "snapshot";
     coverage_note?: string;
+    volume_unit?: string;
+    amount_unit?: string;
+    timezone?: string;
   };
   parameters: { boll: number[]; ema: number[]; macd: number[] };
 };

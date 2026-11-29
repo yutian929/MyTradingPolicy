@@ -16,6 +16,11 @@ def fetch(provider: str, period: str, symbol: str = "sh000001") -> dict:
     instrument = get_instrument(symbol)
     if not instrument["available"] or (period != "day" and not instrument["minutes"]):
         raise ValueError("该指数暂不支持所请求的行情频率")
+    if instrument.get("yahoo_symbol"):
+        if provider != "yahoo" or period != "day":
+            raise ValueError("该指数当前仅支持 Yahoo 日线行情")
+        from .yahoo import fetch_history
+        return fetch_history(instrument)
     if symbol == "spcllhcp":
         if provider != "yahoo" or period != "day":
             raise ValueError("标普指数当前仅支持最新行情")

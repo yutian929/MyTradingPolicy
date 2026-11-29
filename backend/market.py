@@ -48,7 +48,7 @@ def load_market(period: str, refresh: bool = False, symbol: str = "sh000001") ->
         )
         if symbol.startswith("csi"):
             providers = ["eastmoney"]
-        if symbol == "spcllhcp":
+        if symbol == "spcllhcp" or instrument.get("yahoo_symbol"):
             providers = ["yahoo"]
         for provider in providers:
             try:

@@ -4,6 +4,7 @@ import {
   Activity,
   BarChart3,
   ChevronRight,
+  ChevronDown,
   SlidersHorizontal,
   RefreshCw,
   Maximize2,
@@ -17,7 +18,7 @@ import {
 import { Chart } from "./Chart";
 import { Indicators } from "./Indicators";
 import { IndexSelector } from "./IndexSelector";
-import { type Instrument } from "./instruments";
+import { INDEXES, MARKETS, type Instrument } from "./instruments";
 import { QuotePanel } from "./QuotePanel";
 import { initialSettings } from "./settings";
 import { exportMarketCSV } from "./exportCSV";
@@ -27,6 +28,7 @@ export function App() {
   const {
     selected,
     selectIndex: selectMarketIndex,
+    marketSelections,
     period,
     setPeriod,
     activeData,
@@ -58,6 +60,9 @@ export function App() {
     selectMarketIndex(item);
     setReset((value) => value + 1);
   };
+  const usMarket = selected.market === "美国市场";
+  const volumeUnit = activeData?.meta.volume_unit ?? (usMarket ? "股" : "手");
+  const amountUnit = activeData?.meta.amount_unit ?? (usMarket ? "美元" : "元");
   const apply = (s: Settings) => {
     setSettings(s);
     try {
@@ -87,7 +92,7 @@ export function App() {
         <div className="header-divider" />
         <nav aria-label="主导航">
           <span className="nav-current">行情分析</span>
-          <span className="scope-label">中国市场 · 指数</span>
+          <span className="scope-label">{selected.market} · 指数</span>
         </nav>
         <div className="header-right">
           <span className="edition">个人研究工作台</span>
@@ -98,9 +103,32 @@ export function App() {
         <div className="breadcrumb">
           <span>市场概览</span>
           <ChevronRight size={13} />
-          <span>中国市场</span>
+          <label className="market-selector">
+            <select
+              aria-label="选择市场"
+              value={selected.market}
+              onChange={(event) => {
+                const market = event.target.value;
+                const item =
+                  marketSelections.current[market] ??
+                  INDEXES.find((index) => index.market === market);
+                if (item) selectIndex(item);
+              }}
+            >
+              {MARKETS.map((market) => (
+                <option key={market} value={market}>
+                  {market}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={13} aria-hidden="true" />
+          </label>
           <ChevronRight size={13} />
-          <IndexSelector selected={selected} onSelect={selectIndex} />
+          <IndexSelector
+            key={selected.market}
+            selected={selected}
+            onSelect={selectIndex}
+          />
           <span className="workspace-note">专注指数，看清趋势</span>
         </div>
         <section className="market-workspace" ref={workspace}>
@@ -109,6 +137,9 @@ export function App() {
             quote={quote}
             snapshotOnly={snapshotOnly}
             loading={loading}
+            usMarket={usMarket}
+            volumeUnit={volumeUnit}
+            amountUnit={amountUnit}
           />
           <div className="chart-toolbar">
             <div
@@ -344,7 +375,9 @@ export function App() {
                 <RotateCcw size={13} />
                 重置视图
               </button>
-              <span className="timezone">UTC+8</span>
+              <span className="timezone">
+                {usMarket ? "美东交易日 · ET" : "UTC+8"}
+              </span>
             </div>
           )}
           <footer className="data-footer">
@@ -353,7 +386,9 @@ export function App() {
                 className={`status-dot ${activeData?.meta.cache_status === "stale" ? "stale" : ""}`}
               />
               {activeData?.meta.source ??
-                (snapshotOnly
+                (usMarket
+                  ? "Yahoo Finance · 美国指数"
+                  : snapshotOnly
                   ? "Yahoo Finance · 标普指数"
                   : selected.available
                     ? "AKShare 行情服务"
@@ -362,7 +397,7 @@ export function App() {
             </span>
             <span>
               {activeData
-                ? `获取时间 ${activeData.meta.fetched_at.slice(0, 19).replace("T", " ")} · ${snapshotOnly ? "仅最新行情" : `${activeData.bars.length.toLocaleString()} 根 K 线`}`
+                ? `获取时间 ${activeData.meta.fetched_at.slice(0, 19).replace("T", " ")}（北京时间） · ${snapshotOnly ? "仅最新行情" : `${activeData.bars.length.toLocaleString()} 根 K 线`}`
                 : selected.available
                   ? "等待行情数据"
                   : "该指数尚未接入行情数据"}

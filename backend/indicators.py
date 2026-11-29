@@ -21,7 +21,7 @@ def aggregate(frame: pd.DataFrame, period: str) -> pd.DataFrame:
             high=("high", "max"),
             low=("low", "min"),
             close=("close", "last"),
-            volume=("volume", "sum"),
+            volume=("volume", lambda x: x.sum(min_count=1)),
             amount=("amount", lambda x: x.sum(min_count=1)),
         )
         .reset_index(drop=True)

@@ -7,6 +7,9 @@ type QuotePanelProps = {
   quote: Market["quote"] | undefined;
   snapshotOnly: boolean;
   loading: boolean;
+  usMarket: boolean;
+  volumeUnit: string;
+  amountUnit: string;
 };
 
 export function QuotePanel({
@@ -14,6 +17,9 @@ export function QuotePanel({
   quote,
   snapshotOnly,
   loading,
+  usMarket,
+  volumeUnit,
+  amountUnit,
 }: QuotePanelProps) {
   const isUp = (quote?.change ?? 0) >= 0;
   return (
@@ -41,7 +47,7 @@ export function QuotePanel({
           {quote
             ? snapshotOnly
               ? `${quote.time} 最新行情 · UTC+8`
-              : `${quote.time.slice(0, 10)} 日线行情`
+              : `${quote.time.slice(0, 10)} 日线行情${usMarket ? " · 美东交易日" : ""}`
             : !selected.available
               ? "指数已收录 · 行情待接入"
               : loading
@@ -62,15 +68,15 @@ export function QuotePanel({
           ],
           ["最高", number(quote?.high), "up"],
           [
-            "成交量",
-            quote?.volume == null ? "—" : compact(quote.volume) + " 手",
+            usMarket ? "来源成交量" : "成交量",
+            quote?.volume == null ? "—" : `${compact(quote.volume)} ${volumeUnit}`,
             "",
           ],
           ["昨收", number(quote?.previous_close), ""],
           ["最低", number(quote?.low), "down"],
           [
             "成交额",
-            quote?.amount == null ? "—" : compact(quote.amount) + " 元",
+            quote?.amount == null ? "—" : `${compact(quote.amount)} ${amountUnit}`,
             "",
           ],
         ].map(([label, value, color]) => (
@@ -82,7 +88,7 @@ export function QuotePanel({
       </div>
       <div className="quote-context">
         <div>{selected.publisher}</div>
-        <span>{selected.category} · 价格指数 · 人民币</span>
+        <span>{selected.category} · 价格指数 · {selected.currency}</span>
       </div>
     </div>
   );
