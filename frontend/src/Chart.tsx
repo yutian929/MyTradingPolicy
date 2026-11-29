@@ -49,6 +49,7 @@ export function Chart({
   const hoverRef = useRef(onHover);
   hoverRef.current = onHover;
   const active = settings.enabled;
+  const isIntraday = data.period === "1";
   const showVolume = active.includes("VOL") && data.bars.some((bar) => bar.volume != null);
   useEffect(() => {
     if (!host.current) return;
@@ -110,17 +111,32 @@ export function Chart({
       },
     });
     chartRef.current = chart;
-    const candle = chart.addSeries(CandlestickSeries, {
-      upColor: red,
-      downColor: green,
-      borderVisible: false,
-      wickUpColor: red,
-      wickDownColor: green,
-      priceLineColor: "#8a9aab",
-      priceLineStyle: LineStyle.Dashed,
-      lastValueVisible: true,
-    });
-    candle.setData(bars.map((b) => ({ ...b, time: toTime(b.time) })));
+    if (isIntraday) {
+      const price = chart.addSeries(LineSeries, {
+        color: "#3478f6",
+        lineWidth: 2,
+        priceLineColor: "#8a9aab",
+        priceLineStyle: LineStyle.Dashed,
+        lastValueVisible: true,
+        crosshairMarkerVisible: true,
+        crosshairMarkerRadius: 3,
+      });
+      price.setData(
+        bars.map((bar) => ({ time: toTime(bar.time), value: bar.close })),
+      );
+    } else {
+      const candle = chart.addSeries(CandlestickSeries, {
+        upColor: red,
+        downColor: green,
+        borderVisible: false,
+        wickUpColor: red,
+        wickDownColor: green,
+        priceLineColor: "#8a9aab",
+        priceLineStyle: LineStyle.Dashed,
+        lastValueVisible: true,
+      });
+      candle.setData(bars.map((b) => ({ ...b, time: toTime(b.time) })));
+    }
     function line(key: keyof Bar, color: string, pane = 0, dashed = false) {
       const series = chart.addSeries(
         LineSeries,
@@ -140,12 +156,12 @@ export function Chart({
           .map((b) => ({ time: toTime(b.time), value: b[key] as number })),
       );
     }
-    if (active.includes("BOLL")) {
+    if (!isIntraday && active.includes("BOLL")) {
       line("boll_upper", blue);
       line("boll_mid", "#9aaafa", 0, true);
       line("boll_lower", pink);
     }
-    if (active.includes("EMA")) {
+    if (!isIntraday && active.includes("EMA")) {
       emaLines.forEach(({ key, color }) => line(key, color));
     }
     let volumePane = -1,
@@ -173,7 +189,7 @@ export function Chart({
         .priceScale()
         .applyOptions({ scaleMargins: { top: 0.3, bottom: 0.03 } });
     }
-    if (active.includes("MACD")) {
+    if (!isIntraday && active.includes("MACD")) {
       macdPane = next++;
       const macd = chart.addSeries(
         HistogramSeries,
@@ -244,7 +260,7 @@ export function Chart({
     chart
       .timeScale()
       .setVisibleLogicalRange({
-        from: Math.max(0, bars.length - 240),
+        from: isIntraday ? 0 : Math.max(0, bars.length - 240),
         to: bars.length + 5,
       });
     return () => {
@@ -260,7 +276,8 @@ export function Chart({
     chart
       .timeScale()
       .setVisibleLogicalRange({
-        from: range === 0 ? 0 : Math.max(0, total - range),
+        from:
+          isIntraday || range === 0 ? 0 : Math.max(0, total - range),
         to: total + 5,
       });
   }, [range, reset, data, active.join(",")]);
@@ -268,7 +285,7 @@ export function Chart({
     <div className="chart-wrap">
       <div ref={host} className="chart-canvas" data-testid="market-chart" />
       <div className="chart-legend price-legend">
-        {active.includes("BOLL") && (
+        {!isIntraday && active.includes("BOLL") && (
           <div>
             <b>
               BOLL <i>({settings.boll.join(", ")})</i>
@@ -280,7 +297,7 @@ export function Chart({
             <span style={{ color: pink }}>DN {number(current.boll_lower)}</span>
           </div>
         )}
-        {active.includes("EMA") && (
+        {!isIntraday && active.includes("EMA") && (
           <div className="ema-legend">
             <b>EMA</b>
             {emaLines.map(({ key, color }, index) => (
@@ -300,7 +317,7 @@ export function Chart({
           <i>成交量</i>
         </div>
       )}
-      {active.includes("MACD") && (
+      {!isIntraday && active.includes("MACD") && (
         <div className="chart-legend" style={{ top: tops.macd + 8 }}>
           <b>
             MACD <i>({settings.macd.join(", ")})</i>

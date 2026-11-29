@@ -112,8 +112,8 @@
   color: #b1b8c3;
 }
 .chart-stage {
-  height: calc(100vh - 425px);
-  min-height: 500px;
+  flex: 1;
+  min-height: 0;
   position: relative;
 }
 .chart-wrap {
@@ -199,6 +199,11 @@
   color: #4a76c9;
   font-weight: 500;
 }
+
+.intraday-status b {
+  color: #3478f6;
+  font-weight: 500;
+}
 .reset-view {
   display: flex;
   gap: 5px;
@@ -232,9 +237,6 @@
 }
 .source .stale {
   background: #d19b3d;
-}
-.footer-hint {
-  margin-left: auto;
 }
 .chart-empty {
   height: 100%;
@@ -305,7 +307,7 @@
   border-radius: 0;
   display: flex;
   flex-direction: column;
-  overflow: auto;
+  overflow: hidden;
 }
 .market-workspace:fullscreen .chart-stage {
   flex: 1;

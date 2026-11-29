@@ -94,10 +94,6 @@ export function App() {
           <span className="nav-current">行情分析</span>
           <span className="scope-label">{selected.market} · 指数</span>
         </nav>
-        <div className="header-right">
-          <span className="edition">个人研究工作台</span>
-          <span className="avatar">YT</span>
-        </div>
       </header>
       <main>
         <div className="breadcrumb">
@@ -129,7 +125,6 @@ export function App() {
             selected={selected}
             onSelect={selectIndex}
           />
-          <span className="workspace-note">专注指数，看清趋势</span>
         </div>
         <section className="market-workspace" ref={workspace}>
           <QuotePanel
@@ -152,17 +147,18 @@ export function App() {
                   最新行情
                 </button>
               ) : (
-                PERIODS.map(([key, label], i) => (
+                PERIODS.map(([key, label]) => (
                   <React.Fragment key={key}>
-                    {i === 5 && <span className="toolbar-separator" />}
+                    {key === "60" && <span className="toolbar-separator" />}
                     <button
                       role="tab"
                       aria-selected={period === key}
                       disabled={
-                        !selected.available || (i >= 5 && !selected.minutes)
+                        !selected.available ||
+                        (/^\d/.test(key) && !selected.minutes)
                       }
                       title={
-                        i >= 5 && !selected.minutes
+                        /^\d/.test(key) && !selected.minutes
                           ? "该指数当前仅提供日线及以上周期"
                           : undefined
                       }
@@ -178,9 +174,13 @@ export function App() {
             <div className="chart-tools">
               <button
                 className="indicator-button"
-                disabled={snapshotOnly}
+                disabled={snapshotOnly || period === "1"}
                 title={
-                  snapshotOnly ? "历史数据不足，暂不计算技术指标" : undefined
+                  snapshotOnly
+                    ? "历史数据不足，暂不计算技术指标"
+                    : period === "1"
+                      ? "分时图仅显示价格与成交量"
+                      : undefined
                 }
                 onClick={() => setModal(true)}
               >
@@ -240,7 +240,7 @@ export function App() {
                 低 <b>{number(current?.low)}</b>
               </span>
               <span>
-                收{" "}
+                  {period === "1" ? "价" : "收"}{" "}
                 <b
                   className={
                     current && current.close >= current.open ? "up" : "down"
@@ -350,24 +350,31 @@ export function App() {
           </div>
           {!snapshotOnly && (
             <div className="chart-bottom">
-              <div className="ranges">
-                <span>显示范围</span>
-                {[
-                  [20, "20根"],
-                  [60, "60根"],
-                  [120, "120根"],
-                  [240, "240根"],
-                  [0, "全部"],
-                ].map(([n, label]) => (
-                  <button
-                    key={n}
-                    className={range === n ? "selected" : ""}
-                    onClick={() => setRange(n as number)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              {period === "1" ? (
+                <div className="ranges intraday-status">
+                  <span>当日分时</span>
+                  <b>交易时段每 15 秒自动刷新</b>
+                </div>
+              ) : (
+                <div className="ranges">
+                  <span>显示范围</span>
+                  {[
+                    [20, "20根"],
+                    [60, "60根"],
+                    [120, "120根"],
+                    [240, "240根"],
+                    [0, "全部"],
+                  ].map(([n, label]) => (
+                    <button
+                      key={n}
+                      className={range === n ? "selected" : ""}
+                      onClick={() => setRange(n as number)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <button
                 className="reset-view"
                 onClick={() => setReset((v) => v + 1)}
@@ -397,20 +404,13 @@ export function App() {
             </span>
             <span>
               {activeData
-                ? `获取时间 ${activeData.meta.fetched_at.slice(0, 19).replace("T", " ")}（北京时间） · ${snapshotOnly ? "仅最新行情" : `${activeData.bars.length.toLocaleString()} 根 K 线`}`
+                  ? `获取时间 ${activeData.meta.fetched_at.slice(0, 19).replace("T", " ")}（北京时间） · ${snapshotOnly ? "仅最新行情" : period === "1" ? `${activeData.bars.length.toLocaleString()} 个分时点` : `${activeData.bars.length.toLocaleString()} 根 K 线`}`
                 : selected.available
                   ? "等待行情数据"
                   : "该指数尚未接入行情数据"}
             </span>
-            {!snapshotOnly && (
-              <span className="footer-hint">滚轮缩放 · 拖动平移</span>
-            )}
           </footer>
         </section>
-        <div className="page-footer">
-          <span>数据用于个人研究 · 行情可能延迟</span>
-          <a href="/credits.html">开源声明</a>
-        </div>
       </main>
       {modal && (
         <Indicators

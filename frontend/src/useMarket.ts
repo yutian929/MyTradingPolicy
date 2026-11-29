@@ -3,6 +3,20 @@ import { fetchMarket } from "./api";
 import { INDEXES, type Instrument } from "./instruments";
 import type { Bar, Market, Period, Settings } from "./types";
 
+function isChinaTradingSession() {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Shanghai",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+  const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  if (["Sat", "Sun"].includes(value.weekday)) return false;
+  const minute = Number(value.hour) * 60 + Number(value.minute);
+  return (minute >= 570 && minute <= 690) || (minute >= 780 && minute <= 900);
+}
+
 export function useMarket(settings: Settings) {
   const [selected, setSelected] = useState<Instrument>(() => {
     try {
@@ -23,6 +37,8 @@ export function useMarket(settings: Settings) {
   const [revision, setRevision] = useState(0);
   const [hover, setHover] = useState<Bar | null>(null);
   const refreshRef = useRef(false);
+  const automaticRefreshRef = useRef(false);
+  const loadingRef = useRef(true);
   const marketSelections = useRef<Record<string, Instrument>>({
     [selected.market]: selected,
   });
@@ -30,11 +46,15 @@ export function useMarket(settings: Settings) {
   useEffect(() => {
     const controller = new AbortController();
     let live = true;
-    setLoading(true);
+    const automaticRefresh = automaticRefreshRef.current;
+    automaticRefreshRef.current = false;
+    if (!automaticRefresh) setLoading(true);
+    loadingRef.current = true;
     setError("");
     setHover(null);
     if (!selected.available) {
       setLoading(false);
+      loadingRef.current = false;
       return;
     }
     const forceRefresh = refreshRef.current;
@@ -63,7 +83,10 @@ export function useMarket(settings: Settings) {
       })
       .finally(() => {
         clearTimeout(timer);
-        if (live) setLoading(false);
+        if (live) {
+          setLoading(false);
+          loadingRef.current = false;
+        }
       });
     return () => {
       live = false;
@@ -71,6 +94,20 @@ export function useMarket(settings: Settings) {
       clearTimeout(timer);
     };
   }, [selected.symbol, period, paramKey, revision]);
+  useEffect(() => {
+    if (period !== "1" || !selected.available || !selected.minutes) return;
+    const timer = window.setInterval(() => {
+      if (
+        document.visibilityState === "visible" &&
+        !loadingRef.current &&
+        isChinaTradingSession()
+      ) {
+        automaticRefreshRef.current = true;
+        setRevision((value) => value + 1);
+      }
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [period, selected.available, selected.minutes, selected.symbol]);
   const quote =
     daily?.instrument.symbol === selected.symbol ? daily.quote : undefined;
   const activeData =

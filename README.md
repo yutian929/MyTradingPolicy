@@ -74,7 +74,7 @@ start.cmd --dev
 - MACD(12,26,9)：DIF = EMA12 − EMA26，DEA = EMA9(DIF)，柱值 = 2 × (DIF − DEA)。
 - 与其他终端的历史起点、初始化算法、数据源不同，指标可能存在小幅差异；本项目没有声称与同花顺数值逐点一致。
 
-缓存位于 `.cache/market/`（不提交 Git），日线有效期 5 分钟、分钟线 1 分钟。手动刷新绕过有效期。
+缓存位于 `.cache/market/`（不提交 Git），日线有效期 5 分钟、分时数据 15 秒、其他分钟线 1 分钟。分时图在 A 股交易时段且页面可见时每 15 秒自动刷新，手动刷新绕过有效期。
 缓存和请求锁按指数、周期分别隔离。每个来源通过独立进程执行，最多等待 25 秒；来源均失败时返回最近一次成功数据并标注缓存。
 没有缓存时返回 503，页面显示重试提示。可用 `MARKET_CACHE_DIR` 指定缓存目录。
 
@@ -83,7 +83,7 @@ start.cmd --dev
 - `GET /api/health`：服务健康状态。
 - `GET /api/instruments`：中国和美国市场指数目录及行情可用性。
 - `GET /api/market/{symbol}?period=day`（例如 `sh000001`、`sz399986`、`csiH30269`）：行情、指标、日线/分钟原始频率摘要和来源信息。
-- `period`：`day / week / month / quarter / year / 5 / 15 / 30 / 60`。
+- `period`：`day / week / month / quarter / year / 1 / 5 / 15 / 30 / 60`；`1` 为当日分时。
 - `spcllhcp` 当前只接受默认 `period=day`，返回 `meta.data_kind=snapshot`、`quote` 和空 `bars`；其他周期返回 422。
 - 美国指数 API 符号：`usgspc / usdji / usixic / usndx / usrut / ussox`；分钟周期返回 422。响应包含来源成交量单位及美东时区，缓存与中国市场分开。
 - `refresh=true`：刷新来源数据。

@@ -5,6 +5,7 @@ export type Period =
   | "month"
   | "quarter"
   | "year"
+  | "1"
   | "60"
   | "30"
   | "15"
@@ -71,6 +72,7 @@ export const DEFAULTS: Settings = {
   macd: [12, 26, 9],
 };
 export const PERIODS: [Period, string][] = [
+  ["1", "分时"],
   ["day", "日K"],
   ["week", "周K"],
   ["month", "月K"],

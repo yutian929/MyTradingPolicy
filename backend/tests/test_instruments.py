@@ -40,13 +40,32 @@ def test_market_selection_routes_symbol_and_rejects_stock_or_fund():
 def test_unsupported_sp_history_and_csi_minutes_never_request_other_instruments():
     with patch('backend.main.load_market') as loader:
         client = TestClient(app)
-        for period in ['week', 'month', 'quarter', 'year', '5', '60']:
+        for period in ['week', 'month', 'quarter', 'year', '1', '5', '60']:
             sp = client.get(f'/api/market/spcllhcp?period={period}')
             assert sp.status_code == 422
             assert '最新行情' in sp.json()['detail']
+        assert client.get('/api/market/csiH30269?period=1').status_code == 422
         assert client.get('/api/market/csiH30269?period=5').status_code == 422
+        assert client.get('/api/market/usgspc?period=1').status_code == 422
         assert client.get('/api/market/usgspc?period=5').status_code == 422
         loader.assert_not_called()
+
+
+def test_intraday_uses_one_minute_source_and_latest_session_only():
+    data = sample()
+    data['rows'] = [
+        {**data['rows'][0], 'time': '2025-02-24 15:00:00'},
+        {**data['rows'][1], 'time': '2025-02-25 09:30:00'},
+        {**data['rows'][2], 'time': '2025-02-25 09:31:00'},
+    ]
+    with patch('backend.main.load_market', return_value=data) as loader:
+        result = TestClient(app).get('/api/market/sh000001?period=1')
+        assert result.status_code == 200
+        assert [bar['time'] for bar in result.json()['bars']] == [
+            '2025-02-25 09:30:00',
+            '2025-02-25 09:31:00',
+        ]
+        loader.assert_called_once_with('1', False, symbol='sh000001')
 
 
 def test_index_caches_are_isolated(tmp_path, monkeypatch):

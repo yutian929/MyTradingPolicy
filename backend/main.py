@@ -8,7 +8,7 @@ from .market import load_market
 from .instruments import ITEMS, get_instrument
 
 app = FastAPI(title="指数研究台 API", version="0.1.0")
-Period = Literal["day", "week", "month", "quarter", "year", "5", "15", "30", "60"]
+Period = Literal["day", "week", "month", "quarter", "year", "1", "5", "15", "30", "60"]
 
 
 @app.get("/api/health")
@@ -64,6 +64,10 @@ def market(
             "parameters": {"boll": [], "ema": [], "macd": []},
         }
     raw = pd.DataFrame(data["rows"])
+    if period == "1":
+        # A time-sharing chart represents the latest trading session only.
+        trading_dates = raw["time"].astype(str).str.slice(0, 10)
+        raw = raw.loc[trading_dates == trading_dates.iloc[-1]].copy()
     raw["volume"] = pd.to_numeric(raw["volume"], errors="coerce")
     raw["amount"] = pd.to_numeric(raw["amount"], errors="coerce")
     bars = aggregate(raw, period)

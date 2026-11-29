@@ -22,9 +22,6 @@
   }
 }
 @media (min-width: 1800px) {
-  .chart-stage {
-    min-height: 610px;
-  }
   .quote-panel {
     gap: 65px;
   }
@@ -73,6 +70,20 @@
   }
 }
 @media (max-width: 800px) {
+  body {
+    overflow: auto;
+  }
+  .app-shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  main {
+    display: block;
+  }
+  .market-workspace {
+    display: block;
+  }
   .app-header {
     height: 63px;
     padding: 0 16px;
@@ -87,13 +98,8 @@
   }
   .header-divider,
   .scope-label,
-  .edition,
-  .workspace-note,
   .hover-hint {
     display: none;
-  }
-  .header-right {
-    gap: 0;
   }
   nav {
     gap: 0;
@@ -206,14 +212,6 @@
     flex-wrap: wrap;
     gap: 7px;
     font-size: 9px;
-  }
-  .footer-hint {
-    display: none;
-  }
-  .page-footer {
-    font-size: 9px;
-    gap: 18px;
-    line-height: 1.7;
   }
   .indicator-dialog {
     max-height: calc(100dvh - 24px);

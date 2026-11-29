@@ -15,7 +15,7 @@ CACHE = Path(os.environ.get("MARKET_CACHE_DIR", ROOT / ".cache" / "market"))
 LOCKS = {
     (s, p): threading.Lock()
     for s in INSTRUMENTS
-    for p in ["day", "5", "15", "30", "60"]
+    for p in ["day", "1", "5", "15", "30", "60"]
 }
 log = logging.getLogger(__name__)
 
@@ -37,7 +37,7 @@ def load_market(period: str, refresh: bool = False, symbol: str = "sh000001") ->
         except (OSError, ValueError):
             pass
         age = time.time() - path.stat().st_mtime if cached else float("inf")
-        ttl = 300 if period == "day" else 60
+        ttl = 300 if period == "day" else 15 if period == "1" else 60
         # Concurrent refreshes share the first completed request.
         if cached and (
             (not refresh and age < ttl) or path.stat().st_mtime >= requested_at
