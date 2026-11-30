@@ -20,6 +20,7 @@ def test_catalog_is_indices_only_and_includes_both_markets():
     assert sum(i['market'] == '美国市场' for i in items) == 6
     assert {i['market'] for i in items} == {'中国市场', '美国市场'}
     assert {i['code'] for i in items if i['market'] == '美国市场'} == {'^GSPC', '^DJI', '^IXIC', '^NDX', '^RUT', '^SOX'}
+    assert all(i['minutes'] for i in items if i['market'] == '美国市场')
     assert {i['type'] for i in items} == {'index'}
     assert len({i['category'] for i in items}) == 5
     sp = next(i for i in items if i['code'] == 'SPCLLHCP')
@@ -50,8 +51,6 @@ def test_unsupported_sp_history_and_csi_minutes_never_request_other_instruments(
         assert client.get('/api/market/csiH30269?period=5').status_code == 422
         for symbol in ['bj899050', 'csi931865', 'csiH30199']:
             assert client.get(f'/api/market/{symbol}?period=5').status_code == 422
-        assert client.get('/api/market/usgspc?period=1').status_code == 422
-        assert client.get('/api/market/usgspc?period=5').status_code == 422
         loader.assert_not_called()
 
 

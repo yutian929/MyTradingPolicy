@@ -9,7 +9,7 @@ import pytest
 from backend import market as market_module
 from backend.instruments import get_instrument
 from backend.main import app
-from backend.yahoo import fetch_history, parse_history
+from backend.yahoo import fetch_history, fetch_intraday, parse_history
 
 
 @pytest.fixture
@@ -23,6 +23,23 @@ def history():
         'timestamp': timestamps,
         'indicators': {'quote': [{'open': [100, 101], 'high': [102, 105],
                                   'low': [99, 100], 'close': [101, 104], 'volume': [0, None]}]},
+    }]}}
+
+
+@pytest.fixture
+def intraday():
+    timestamps = [int(datetime.fromisoformat(t).timestamp()) for t in [
+        '2026-07-08T09:30:00-04:00',
+        '2026-07-08T09:35:00-04:00',
+        '2026-07-08T09:39:42-04:00',
+    ]]
+    return {'chart': {'error': None, 'result': [{
+        'meta': {'symbol': '^GSPC', 'instrumentType': 'INDEX', 'currency': 'USD',
+                 'exchangeTimezoneName': 'America/New_York', 'dataGranularity': '5m'},
+        'timestamp': timestamps,
+        'indicators': {'quote': [{'open': [100, 101, 104], 'high': [102, 105, 104],
+                                  'low': [99, 100, 104], 'close': [101, 103, 104],
+                                  'volume': [1000, 2000, 0]}]},
     }]}}
 
 
@@ -80,3 +97,48 @@ def test_us_incremental_history_uses_timestamp_window(history):
         assert parameters['interval'] == '1d'
         assert parameters['period2'] > parameters['period1']
         assert 'range' not in parameters
+
+
+def test_us_intraday_keeps_exchange_time_and_merges_live_quote(intraday):
+    data = parse_history(intraday, get_instrument('usgspc'), period='5')
+    assert [row['time'] for row in data['rows']] == [
+        '2026-07-08 09:30:00',
+        '2026-07-08 09:35:00',
+    ]
+    current = data['rows'][-1]
+    assert current['open'] == 101 and current['high'] == 105
+    assert current['low'] == 100 and current['close'] == 104
+    assert current['volume'] == 2000
+
+
+def test_us_hourly_accepts_yahoo_one_hour_granularity(intraday):
+    hourly = json.loads(json.dumps(intraday))
+    result = hourly['chart']['result'][0]
+    result['meta']['dataGranularity'] = '1h'
+    result['timestamp'][1:] = [int(datetime.fromisoformat(t).timestamp()) for t in [
+        '2026-07-08T10:30:00-04:00',
+        '2026-07-08T10:39:42-04:00',
+    ]]
+    data = parse_history(hourly, get_instrument('usgspc'), period='60')
+    assert [row['time'] for row in data['rows']] == [
+        '2026-07-08 09:30:00',
+        '2026-07-08 10:30:00',
+    ]
+
+
+def test_us_intraday_fetch_and_api_route_minutes(intraday):
+    instrument = get_instrument('usgspc')
+    with patch('backend.yahoo.requests.get') as get:
+        get.return_value.json.return_value = intraday
+        data = fetch_intraday(instrument, '5')
+        assert get.call_args.kwargs['params'] == {
+            'range': '1mo',
+            'interval': '5m',
+            'includePrePost': 'false',
+        }
+        get.return_value.raise_for_status.assert_called_once()
+    with patch('backend.main.load_market', return_value=data) as loader:
+        response = TestClient(app).get('/api/market/usgspc?period=5')
+        assert response.status_code == 200
+        assert response.json()['bars'][-1]['time'] == '2026-07-08 09:35:00'
+        loader.assert_called_once_with('5', False, symbol='usgspc')

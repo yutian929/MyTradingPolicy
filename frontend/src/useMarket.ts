@@ -12,9 +12,10 @@ function cacheLifetime(period: Period) {
   return 300_000;
 }
 
-function isChinaTradingSession() {
+function isTradingSession(market: string) {
+  const usMarket = market === "美国市场";
   const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Shanghai",
+    timeZone: usMarket ? "America/New_York" : "Asia/Shanghai",
     weekday: "short",
     hour: "2-digit",
     minute: "2-digit",
@@ -23,6 +24,7 @@ function isChinaTradingSession() {
   const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   if (["Sat", "Sun"].includes(value.weekday)) return false;
   const minute = Number(value.hour) * 60 + Number(value.minute);
+  if (usMarket) return minute >= 570 && minute <= 960;
   return (minute >= 570 && minute <= 690) || (minute >= 780 && minute <= 900);
 }
 
@@ -139,14 +141,14 @@ export function useMarket(settings: Settings) {
       if (
         document.visibilityState === "visible" &&
         !loadingRef.current &&
-        isChinaTradingSession()
+        isTradingSession(selected.market)
       ) {
         automaticRefreshRef.current = true;
         setRevision((value) => value + 1);
       }
     }, 15_000);
     return () => window.clearInterval(timer);
-  }, [period, selected.available, selected.minutes, selected.symbol]);
+  }, [period, selected.available, selected.market, selected.minutes, selected.symbol]);
   const quote =
     daily?.instrument.symbol === selected.symbol ? daily.quote : undefined;
   const activeData =

@@ -1,6 +1,6 @@
-"""Latest quote adapter for the S&P price index; never synthesize history."""
+"""Yahoo adapters for the S&P China snapshot and US index price history."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 import math
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
@@ -10,6 +10,21 @@ import requests
 SYMBOL = "^SPCLLHCP"
 URL = "https://query1.finance.yahoo.com/v8/finance/chart/%5ESPCLLHCP"
 SHANGHAI = ZoneInfo("Asia/Shanghai")
+INTRADAY_INTERVALS = {
+    "1": "1m",
+    "5": "5m",
+    "15": "15m",
+    "30": "30m",
+    "60": "60m",
+}
+INTRADAY_GRANULARITIES = {**INTRADAY_INTERVALS, "60": "1h"}
+INTRADAY_RANGES = {
+    "1": "5d",
+    "5": "1mo",
+    "15": "1mo",
+    "30": "1mo",
+    "60": "3mo",
+}
 
 
 def positive(value):
@@ -95,7 +110,23 @@ def fetch_snapshot() -> dict:
     return parse_snapshot(response.json())
 
 
-def parse_history(payload: dict, instrument: dict) -> dict:
+def _bar_time(timestamp: float, timezone: str, period: str) -> str:
+    at = datetime.fromtimestamp(timestamp, ZoneInfo(timezone))
+    if period == "day":
+        return at.strftime("%Y-%m-%d")
+    # Yahoo appends a live quote using the current second. Put it into the
+    # exchange-aligned bar that starts at 09:30, so it updates rather than
+    # creating a duplicate point beside the current candle.
+    width = int(period)
+    session_start = 9 * 60 + 30
+    minute = at.hour * 60 + at.minute
+    if minute >= session_start:
+        minute = session_start + ((minute - session_start) // width) * width
+        at = at.replace(hour=minute // 60, minute=minute % 60)
+    return at.replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def parse_history(payload: dict, instrument: dict, period: str = "day") -> dict:
     chart = payload['chart']
     if chart.get('error') or not chart.get('result'):
         raise ValueError('指数数据源未返回历史行情')
@@ -107,8 +138,13 @@ def parse_history(payload: dict, instrument: dict) -> dict:
         raise ValueError('数据源返回的品种不是所请求的美元指数')
     if meta.get('exchangeTimezoneName') != timezone:
         raise ValueError('指数行情时区不匹配')
+    if period != "day" and meta.get("dataGranularity") != INTRADAY_GRANULARITIES.get(period):
+        raise ValueError("数据源返回的分钟周期不匹配")
     timestamps = result.get('timestamp') or []
-    series = result['indicators']['quote'][0]
+    quotes = result.get('indicators', {}).get('quote') or []
+    if not quotes:
+        raise ValueError('数据源未返回有效历史 K 线')
+    series = quotes[0]
     rows = {}
     for i, timestamp in enumerate(timestamps):
         if positive(timestamp) is None:
@@ -119,12 +155,27 @@ def parse_history(payload: dict, instrument: dict) -> dict:
             continue
         if prices['high'] < max(prices['open'], prices['close']) or prices['low'] > min(prices['open'], prices['close']):
             continue
-        day = datetime.fromtimestamp(timestamp, ZoneInfo(timezone)).strftime('%Y-%m-%d')
         volumes = series.get('volume') or []
-        rows[day] = {'time': day, **prices, 'volume': positive(volumes[i]) if i < len(volumes) else None, 'amount': None}
+        bar_time = _bar_time(timestamp, timezone, period)
+        row = {
+            'time': bar_time,
+            **prices,
+            'volume': positive(volumes[i]) if i < len(volumes) else None,
+            'amount': None,
+        }
+        previous = rows.get(bar_time)
+        if previous:
+            # Preserve the candle accumulated by Yahoo and fold its trailing
+            # real-time point into the close/high/low of that candle.
+            row['open'] = previous['open']
+            row['high'] = max(previous['high'], row['high'])
+            row['low'] = min(previous['low'], row['low'])
+            if previous['volume'] is not None:
+                row['volume'] = max(previous['volume'], row['volume'] or 0)
+        rows[bar_time] = row
     if len(rows) < 2:
         raise ValueError('数据源未返回足够的有效历史 K 线')
-    return {'rows': [rows[day] for day in sorted(rows)], 'provider': 'yahoo',
+    return {'rows': [rows[key] for key in sorted(rows)], 'provider': 'yahoo',
             'source': 'Yahoo Finance · 美国指数', 'source_symbol': symbol,
             'source_url': instrument['source_url'], 'timezone': timezone,
             'volume_unit': '股', 'amount_unit': '美元'}
@@ -146,3 +197,37 @@ def fetch_history(instrument: dict, since: str | None = None) -> dict:
                             headers={'User-Agent': 'MyTradingPolicy/0.1', 'Accept': 'application/json'}, timeout=15)
     response.raise_for_status()
     return parse_history(response.json(), instrument)
+
+
+def fetch_intraday(instrument: dict, period: str, since: str | None = None) -> dict:
+    interval = INTRADAY_INTERVALS.get(period)
+    if interval is None:
+        raise ValueError("美国指数不支持所请求的分钟周期")
+    timezone = ZoneInfo(instrument['timezone'])
+    url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + quote(instrument['yahoo_symbol'], safe='')
+    params: dict[str, str | int] = {
+        'range': INTRADAY_RANGES[period],
+        'interval': interval,
+        'includePrePost': 'false',
+    }
+    if since:
+        start = datetime.strptime(since[:19], '%Y-%m-%d %H:%M:%S').replace(tzinfo=timezone)
+        now = datetime.now(timezone)
+        # Yahoo accepts at most eight days per 1-minute request. Seven days
+        # still spans a normal weekend and avoids a failing refresh/rebuild.
+        if period == "1":
+            start = max(start, now - timedelta(days=7))
+        params = {
+            'period1': int(start.timestamp()),
+            'period2': int(now.timestamp()) + 60,
+            'interval': interval,
+            'includePrePost': 'false',
+        }
+    response = requests.get(
+        url,
+        params=params,
+        headers={'User-Agent': 'MyTradingPolicy/0.1', 'Accept': 'application/json'},
+        timeout=15,
+    )
+    response.raise_for_status()
+    return parse_history(response.json(), instrument, period=period)
