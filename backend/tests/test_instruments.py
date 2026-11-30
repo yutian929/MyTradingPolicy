@@ -1,6 +1,8 @@
 import json
+import subprocess
 from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import app
@@ -13,8 +15,8 @@ def test_catalog_is_indices_only_and_includes_both_markets():
     data = TestClient(app).get('/api/instruments').json()
     items = data['items']
     assert data['supported_types'] == ['index']
-    assert len(items) == len({i['symbol'] for i in items}) == 33
-    assert sum(i['market'] == '中国市场' for i in items) == 27
+    assert len(items) == len({i['symbol'] for i in items}) == 46
+    assert sum(i['market'] == '中国市场' for i in items) == 40
     assert sum(i['market'] == '美国市场' for i in items) == 6
     assert {i['market'] for i in items} == {'中国市场', '美国市场'}
     assert {i['code'] for i in items if i['market'] == '美国市场'} == {'^GSPC', '^DJI', '^IXIC', '^NDX', '^RUT', '^SOX'}
@@ -46,9 +48,22 @@ def test_unsupported_sp_history_and_csi_minutes_never_request_other_instruments(
             assert '最新行情' in sp.json()['detail']
         assert client.get('/api/market/csiH30269?period=1').status_code == 422
         assert client.get('/api/market/csiH30269?period=5').status_code == 422
+        for symbol in ['bj899050', 'csi931865', 'csiH30199']:
+            assert client.get(f'/api/market/{symbol}?period=5').status_code == 422
         assert client.get('/api/market/usgspc?period=1').status_code == 422
         assert client.get('/api/market/usgspc?period=5').status_code == 422
         loader.assert_not_called()
+
+
+def test_beijing_source_failure_does_not_fall_back_to_shenzhen(tmp_path, monkeypatch):
+    monkeypatch.setattr(market_module, 'CACHE', tmp_path)
+    with patch.object(
+        market_module.subprocess, 'run', side_effect=subprocess.SubprocessError('offline')
+    ) as worker:
+        with pytest.raises(RuntimeError, match='行情源暂时不可用'):
+            market_module.load_market('day', symbol='bj899050')
+    assert worker.call_count == 1
+    assert worker.call_args.args[0][3:] == ['eastmoney', 'day', 'bj899050']
 
 
 def test_intraday_uses_one_minute_source_and_latest_session_only():
