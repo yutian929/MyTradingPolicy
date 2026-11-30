@@ -85,9 +85,9 @@ export const DEFAULTS: Settings = {
   paneOrder: ["VOL", "MACD", "BIAS", "UNDERWATER_MACD"],
   strategyParameters: {
     underwaterMacd: {
-      volumePercentile: 10,
-      lightGreenDays: 2,
-      difPercentile: 20,
+      volumePercentile: 20,
+      lightGreenDays: 1,
+      difPercentile: 25,
     },
   },
   bias: [5, 10, 20],

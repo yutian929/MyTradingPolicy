@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { calculateUnderwaterMacdStrategy, strategySignalLabel } from "../src/strategies.ts";
 
 const parameters = {
-  volumePercentile: 10,
-  lightGreenDays: 2,
-  difPercentile: 20,
+  volumePercentile: 20,
+  lightGreenDays: 1,
+  difPercentile: 25,
 };
 
 function dailyBars() {
@@ -17,10 +17,9 @@ function dailyBars() {
     dea: -0.5,
     macd: -1,
   }));
-  bars[396].macd = -1;
-  bars[397].macd = -2;
-  bars[398].macd = -1.5;
-  bars[399] = { ...bars[399], volume: 100, dif: -10, dea: -5, macd: -1 };
+  bars[397].macd = -1;
+  bars[398].macd = -2;
+  bars[399] = { ...bars[399], volume: 100, dif: -10, dea: -5, macd: -1.5 };
   return bars;
 }
 
@@ -47,7 +46,7 @@ test("rejects a bar when any major condition fails", () => {
   assert.equal(calculateUnderwaterMacdStrategy(fastAboveSlow, parameters)[399], false);
 
   const noLightening = dailyBars();
-  noLightening[399].macd = -1.8;
+  noLightening[399].macd = -2.2;
   assert.equal(calculateUnderwaterMacdStrategy(noLightening, parameters)[399], false);
 });
 
@@ -58,7 +57,7 @@ test("C percentile uses only underwater DIF values", () => {
   bars[399].dif = -1;
   bars[399].dea = -0.5;
 
-  // -1 would be in the bottom 20% if the many above-water values were included,
+  // -1 would be in the bottom 25% if the many above-water values were included,
   // but it is the highest of the ten underwater DIF values and must not qualify.
   assert.equal(calculateUnderwaterMacdStrategy(bars, parameters)[399], false);
 });

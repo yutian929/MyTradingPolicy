@@ -27,6 +27,19 @@ export function initialSettings(): Settings {
     if (s && s.strategyParameters === undefined) {
       s.strategyParameters = structuredClone(DEFAULTS.strategyParameters);
     }
+    if (s?.strategyParameters?.underwaterMacd) {
+      const parameters = s.strategyParameters.underwaterMacd;
+      // Upgrade the previous untouched defaults while preserving customized values.
+      if (
+        parameters.volumePercentile === 10 &&
+        parameters.lightGreenDays === 2 &&
+        parameters.difPercentile === 20
+      ) {
+        s.strategyParameters.underwaterMacd = structuredClone(
+          DEFAULTS.strategyParameters.underwaterMacd,
+        );
+      }
+    }
     if (s && s.bias === undefined) s.bias = [...DEFAULTS.bias];
     if (
       s &&
