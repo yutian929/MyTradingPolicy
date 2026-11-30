@@ -10,6 +10,23 @@ export function initialSettings(): Settings {
       s.ema = [...s.ema, 50, 200];
     }
     if (s && s.paneOrder === undefined) s.paneOrder = [...DEFAULTS.paneOrder];
+    if (s && Array.isArray(s.paneOrder)) {
+      s.paneOrder = s.paneOrder.map((key: string) =>
+        key === "EMA_CROSS" ? "UNDERWATER_MACD" : key,
+      );
+      if (!s.paneOrder.includes("UNDERWATER_MACD")) {
+        s.paneOrder.push("UNDERWATER_MACD");
+      }
+    }
+    if (s && s.strategies === undefined) s.strategies = [];
+    if (s && Array.isArray(s.strategies)) {
+      s.strategies = s.strategies.map((key: string) =>
+        key === "EMA_CROSS" ? "UNDERWATER_MACD" : key,
+      );
+    }
+    if (s && s.strategyParameters === undefined) {
+      s.strategyParameters = structuredClone(DEFAULTS.strategyParameters);
+    }
     if (s && s.bias === undefined) s.bias = [...DEFAULTS.bias];
     if (
       s &&

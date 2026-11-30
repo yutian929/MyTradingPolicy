@@ -80,9 +80,14 @@ def test_snapshot_api_skips_indicator_calculation(payload):
 def test_snapshot_provider_and_failure_keep_separate_stale_quote(payload, tmp_path, monkeypatch):
     monkeypatch.setattr(market_module, 'CACHE', tmp_path)
     data = parse_snapshot(payload)
-    with patch.object(market_module.subprocess, 'run', return_value=SimpleNamespace(stdout=json.dumps(data))) as worker:
+    with patch.object(
+        market_module.subprocess,
+        'run',
+        side_effect=[subprocess.SubprocessError(), SimpleNamespace(stdout=json.dumps(data))],
+    ) as worker:
         fresh = market_module.load_market('day', symbol='spcllhcp')
-        assert worker.call_args.args[0][-3:] == ['yahoo', 'day', 'spcllhcp']
+        assert worker.call_args_list[0].args[0][-3:] == ['ftmarkets', 'day', 'spcllhcp']
+        assert worker.call_args_list[1].args[0][-3:] == ['yahoo', 'day', 'spcllhcp']
         assert fresh['cache_status'] == 'fresh'
     with patch.object(market_module.subprocess, 'run', side_effect=subprocess.SubprocessError):
         stale = market_module.load_market('day', refresh=True, symbol='spcllhcp')

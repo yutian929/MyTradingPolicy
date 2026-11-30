@@ -177,13 +177,15 @@ def test_incremental_failure_rebuilds_full_cache_once(tmp_path, monkeypatch):
         'run',
         side_effect=[
             subprocess.SubprocessError,
+            subprocess.SubprocessError,
             SimpleNamespace(stdout=json.dumps(rebuilt)),
         ],
     ) as worker:
         result = market_module.load_market('day', refresh=True, symbol='csiH30269')
-    assert worker.call_count == 2
+    assert worker.call_count == 3
     assert len(worker.call_args_list[0].args[0]) == 7
-    assert len(worker.call_args_list[1].args[0]) == 6
+    assert len(worker.call_args_list[1].args[0]) == 7
+    assert len(worker.call_args_list[2].args[0]) == 6
     assert result['rows'] == rebuilt['rows']
     assert result.get('update_mode') is None
 

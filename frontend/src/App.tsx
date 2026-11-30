@@ -13,9 +13,13 @@ import {
   AlertCircle,
   RotateCcw,
   CandlestickChart,
+  Route,
+  Layers3,
 } from "lucide-react";
 import { Chart } from "./Chart";
 import { Indicators } from "./Indicators";
+import { Strategies } from "./Strategies";
+import { ChartLayout } from "./ChartLayout";
 import { IndexSelector } from "./IndexSelector";
 import { INDEXES, MARKETS, type Instrument } from "./instruments";
 import { QuotePanel } from "./QuotePanel";
@@ -41,7 +45,7 @@ export function App() {
     setError,
     refresh,
   } = useMarket(settings);
-  const [modal, setModal] = useState(false);
+  const [modal, setModal] = useState<"indicators" | "strategies" | "layout" | null>(null);
   const [reset, setReset] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const workspace = useRef<HTMLElement>(null);
@@ -66,7 +70,7 @@ export function App() {
     try {
       localStorage.setItem("index-studio-settings", JSON.stringify(s));
     } catch {}
-    setModal(false);
+    setModal(null);
   };
   async function toggleFull() {
     try {
@@ -173,10 +177,34 @@ export function App() {
                       ? "分时图仅显示价格与成交量"
                       : undefined
                 }
-                onClick={() => setModal(true)}
+                onClick={() => setModal("indicators")}
               >
                 <SlidersHorizontal size={15} />
                 指标<span>{settings.enabled.length}</span>
+              </button>
+              <button
+                className="indicator-button strategy-button"
+                disabled={snapshotOnly || period === "1"}
+                title={
+                  snapshotOnly
+                    ? "历史数据不足，暂不运行交易策略"
+                    : period === "1"
+                      ? "分时图暂不运行交易策略"
+                      : "选择并配置买卖策略"
+                }
+                onClick={() => setModal("strategies")}
+              >
+                <Route size={15} />
+                策略<span>{settings.strategies.length}</span>
+              </button>
+              <button
+                className="indicator-button layout-button"
+                disabled={snapshotOnly || period === "1"}
+                title="管理主图内容与副图顺序"
+                onClick={() => setModal("layout")}
+              >
+                <Layers3 size={15} />
+                图表布局
               </button>
               <span className="toolbar-separator" />
               <button
@@ -218,7 +246,11 @@ export function App() {
                 开{" "}
                 <b
                   className={
-                    current && current.close >= current.open ? "up" : "down"
+                    current?.open == null
+                      ? ""
+                      : current.close >= current.open
+                        ? "up"
+                        : "down"
                   }
                 >
                   {number(current?.open)}
@@ -234,7 +266,11 @@ export function App() {
                   {period === "1" ? "价" : "收"}{" "}
                 <b
                   className={
-                    current && current.close >= current.open ? "up" : "down"
+                    current?.open == null
+                      ? ""
+                      : current.close >= current.open
+                        ? "up"
+                        : "down"
                   }
                 >
                   {number(current?.close)}
@@ -345,6 +381,11 @@ export function App() {
                   <span>当日分时</span>
                   <b>交易时段每 15 秒自动刷新</b>
                 </div>
+              ) : period === "day" ? (
+                <div className="ranges intraday-status">
+                  <span>当日日 K</span>
+                  <b>包含盘中数据 · 交易时段每 60 秒刷新 · 策略信号收盘前可能变化</b>
+                </div>
               ) : null}
               <button
                 className="reset-view"
@@ -375,7 +416,7 @@ export function App() {
             </span>
             <span>
               {activeData
-                  ? `获取时间 ${activeData.meta.fetched_at.slice(0, 19).replace("T", " ")}（北京时间） · ${snapshotOnly ? "仅最新行情" : period === "1" ? `${activeData.bars.length.toLocaleString()} 个分时点` : `${activeData.bars.length.toLocaleString()} 根 K 线`}`
+                  ? `获取时间 ${activeData.meta.fetched_at.slice(0, 19).replace("T", " ")}（北京时间） · ${snapshotOnly ? "仅最新行情" : period === "1" ? `${activeData.bars.length.toLocaleString()} 个分时点` : activeData.meta.data_kind === "close_only" ? `${activeData.bars.length.toLocaleString()} 个收盘点` : `${activeData.bars.length.toLocaleString()} 根 K 线`}`
                 : selected.available
                   ? "等待行情数据"
                   : "该指数尚未接入行情数据"}
@@ -383,11 +424,25 @@ export function App() {
           </footer>
         </section>
       </main>
-      {modal && (
+      {modal === "indicators" && (
         <Indicators
           period={period}
           settings={settings}
-          onClose={() => setModal(false)}
+          onClose={() => setModal(null)}
+          onApply={apply}
+        />
+      )}
+      {modal === "strategies" && (
+        <Strategies
+          settings={settings}
+          onClose={() => setModal(null)}
+          onApply={apply}
+        />
+      )}
+      {modal === "layout" && (
+        <ChartLayout
+          settings={settings}
+          onClose={() => setModal(null)}
           onApply={apply}
         />
       )}

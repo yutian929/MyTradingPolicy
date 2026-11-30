@@ -1,5 +1,6 @@
 import { historyStart } from "./historyWindow";
 import { calculateBias, BIAS_COLORS, periodLabel } from "./bias";
+import { calculateUnderwaterMacdStrategy, strategySignalLabel } from "./strategies";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createChart,
@@ -55,7 +56,7 @@ export function Chart({
   const paneHeights = useRef<Record<string, number>>({});
   const chartRef = useRef<IChartApi | null>(null);
   const [current, setCurrent] = useState<Bar>(data.bars.at(-1)!);
-  const [tops, setTops] = useState({ volume: 0, macd: 0, bias: 0 });
+  const [tops, setTops] = useState({ volume: 0, macd: 0, bias: 0, strategy: 0 });
   const hoverRef = useRef(onHover);
   hoverRef.current = onHover;
   const biasKey = settings.bias.join(",");
@@ -63,14 +64,27 @@ export function Chart({
     period, color: BIAS_COLORS[index % BIAS_COLORS.length],
     values: calculateBias(sourceData.bars.map((bar) => bar.close), period).slice(start),
   })), [sourceData, start, biasKey]);
+  const strategyParameters = settings.strategyParameters.underwaterMacd;
+  const strategyParametersKey = JSON.stringify(strategyParameters);
+  const strategySignals = useMemo(
+    () => calculateUnderwaterMacdStrategy(sourceData.bars, strategyParameters).slice(start),
+    [sourceData, start, strategyParametersKey],
+  );
   const currentIndex = data.bars.findIndex((bar) => bar.time === current.time);
   const active = settings.enabled;
+  const activeStrategies = settings.strategies;
   const isIntraday = data.period === "1";
+  const closeOnly = data.meta.data_kind === "close_only";
   const showVolume = active.includes("VOL") && data.bars.some((bar) => bar.volume != null);
   const orderKey = settings.paneOrder.join(",");
-  const visiblePanes = settings.paneOrder.filter((key) => key === "VOL" ? showVolume : !isIntraday && active.includes(key));
+  const strategyKey = `${activeStrategies.join(",")}:${strategyParametersKey}`;
+  const visiblePanes = settings.paneOrder.filter((key) => {
+    if (key === "VOL") return showVolume;
+    if (key === "UNDERWATER_MACD") return data.period === "day" && activeStrategies.includes(key);
+    return !isIntraday && active.includes(key);
+  });
   const paneNames = ["price", ...visiblePanes.map((key) => key === "VOL" ? "volume" : key.toLowerCase())];
-  const defaultHeights: Record<string, number> = { price: 440, volume: 160, macd: 200, bias: 200 };
+  const defaultHeights: Record<string, number> = { price: 440, volume: 160, macd: 200, bias: 200, underwater_macd: 170 };
   const chartHeight = paneNames.reduce((sum, name) => sum + defaultHeights[name], 32);
   useEffect(() => {
     if (!host.current) return;
@@ -138,7 +152,7 @@ export function Chart({
       },
     });
     chartRef.current = chart;
-    if (isIntraday) {
+    if (isIntraday || closeOnly) {
       const price = chart.addSeries(LineSeries, {
         color: "#3478f6",
         lineWidth: 2,
@@ -162,7 +176,14 @@ export function Chart({
         priceLineStyle: LineStyle.Dashed,
         lastValueVisible: true,
       });
-      candle.setData(bars.map((b) => ({ ...b, time: toTime(b.time) })));
+      candle.setData(
+        bars
+          .filter(
+            (b): b is Bar & { open: number; high: number; low: number } =>
+              b.open != null && b.high != null && b.low != null,
+          )
+          .map((b) => ({ ...b, time: toTime(b.time) })),
+      );
     }
     function line(key: keyof Bar, color: string, pane = 0, dashed = false) {
       const series = chart.addSeries(
@@ -194,6 +215,7 @@ export function Chart({
     let volumePane = -1,
       macdPane = -1,
       biasPane = -1,
+      strategyPane = -1,
       next = 1;
     for (const paneKey of visiblePanes) {
     if (paneKey === "VOL") {
@@ -208,10 +230,12 @@ export function Chart({
         volumePane,
       );
       vol.setData(
-        bars.map((b) => b.volume == null ? { time: toTime(b.time) } : ({
+        bars.map((b, index) => b.volume == null ? { time: toTime(b.time) } : ({
           time: toTime(b.time),
           value: b.volume,
-          color: b.close >= b.open ? red : green,
+          color: b.open != null
+            ? b.close >= b.open ? red : green
+            : index === 0 || b.close >= bars[index - 1].close ? red : green,
         })),
       );
       vol
@@ -272,6 +296,28 @@ export function Chart({
           : { time: toTime(bar.time), value: values[index]! }));
       });
     }
+    if (paneKey === "UNDERWATER_MACD") {
+      strategyPane = next++;
+      const baseline = chart.addSeries(LineSeries, {
+        color: "#c8d0dc", lineWidth: 1, lineStyle: LineStyle.Dashed,
+        priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+        priceFormat: { type: "custom", formatter: (value: number) => value > 0 ? "值得买入" : "等待", minMove: 1 },
+      }, strategyPane);
+      baseline.setData(bars.map((bar) => ({ time: toTime(bar.time), value: 0 })));
+      const signals = chart.addSeries(HistogramSeries, {
+        priceLineVisible: false,
+        lastValueVisible: false,
+        priceFormat: { type: "custom", formatter: () => "值得买入", minMove: 1 },
+      }, strategyPane);
+      signals.setData(bars.map((bar, index) => !strategySignals[index]
+        ? { time: toTime(bar.time) }
+        : {
+            time: toTime(bar.time),
+            value: 1,
+            color: red,
+          }));
+      signals.priceScale().applyOptions({ scaleMargins: { top: 0.22, bottom: 0.22 } });
+    }
     }
     const lookup = new Map(bars.map((b) => [toTime(b.time), b]));
     chart.subscribeCrosshairMove((param) => {
@@ -289,6 +335,7 @@ export function Chart({
       const origin = host.current.getBoundingClientRect().top;
       setTops({
         bias: biasPane >= 0 ? (panes[biasPane].getHTMLElement()?.getBoundingClientRect().top ?? origin) - origin : 0,
+        strategy: strategyPane >= 0 ? (panes[strategyPane].getHTMLElement()?.getBoundingClientRect().top ?? origin) - origin : 0,
         volume:
           volumePane >= 0
             ? (panes[volumePane].getHTMLElement()?.getBoundingClientRect()
@@ -329,12 +376,12 @@ export function Chart({
       chart.remove();
       chartRef.current = null;
     };
-  }, [data, active.join(","), biasKey, orderKey]);
+  }, [data, active.join(","), biasKey, orderKey, strategyKey]);
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
     chart.timeScale().setVisibleLogicalRange(defaultRange(data));
-  }, [reset, data, active.join(","), biasKey, orderKey]);
+  }, [reset, data, active.join(","), biasKey, orderKey, strategyKey]);
   return (
     <div className="chart-wrap" style={{ height: chartHeight }}>
       <div ref={host} className="chart-canvas" data-testid="market-chart" />
@@ -375,7 +422,7 @@ export function Chart({
       {showVolume && (
         <div className="chart-legend" style={{ top: tops.volume + 8 }}>
           <b>VOL</b>
-          <span style={{ color: current.close >= current.open ? red : green }}>
+          <span style={{ color: current.open == null || current.close >= current.open ? red : green }}>
             {compact(current.volume)}{current.volume == null ? "" : data.meta.volume_unit ?? "手"}
           </span>
           <i>成交量</i>
@@ -391,6 +438,15 @@ export function Chart({
           <span style={{ color: current.macd >= 0 ? red : green }}>
             MACD {number(current.macd)}
           </span>
+        </div>
+      )}
+      {data.period === "day" && activeStrategies.includes("UNDERWATER_MACD") && (
+        <div className="chart-legend strategy-legend" style={{ top: tops.strategy + 8 }}>
+          <b>水下绿柱转弱 <i>A{strategyParameters.volumePercentile} / B{strategyParameters.lightGreenDays} / C{strategyParameters.difPercentile}</i></b>
+          <span className={`signal-status signal-${strategySignals[currentIndex] ? 1 : 0}`}>
+            {strategySignalLabel(strategySignals[currentIndex] ?? false)}
+          </span>
+          <i>红柱 = 五项条件全部满足</i>
         </div>
       )}
     </div>

@@ -263,4 +263,6 @@
   .market-controls { flex-basis: 100%; }
   .quote-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .metric { gap: 8px; font-size: 11px; }
+  .layout-button { font-size: 0; gap: 0; }
+  .layout-button svg { width: 16px; height: 16px; }
 }

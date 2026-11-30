@@ -6,11 +6,88 @@ import json
 import sys
 import pandas as pd
 import akshare as ak
+import requests
 from .instruments import get_instrument
 
 
 def api(current: str, legacy: str):
     return getattr(ak, current, None) or getattr(ak, legacy)
+
+
+def fetch_eastmoney_minutes(
+    instrument: dict, period: str, since: str | None = None
+) -> pd.DataFrame:
+    """Fetch one index directly without rebuilding AKShare's full code map.
+
+    AKShare's index minute adapter first downloads a paginated mapping of every
+    index code.  Market workers are short-lived subprocesses, so its in-process
+    cache is lost after every refresh.  Our catalog already encodes the exchange
+    in the symbol prefix, which is all Eastmoney's ``secid`` needs here.
+    """
+    market_id = {"sh": "1", "sz": "0"}.get(instrument["symbol"][:2])
+    if market_id is None:
+        raise ValueError("该指数暂不支持东方财富分钟行情")
+
+    code = instrument["code"]
+    if period == "1":
+        url = "https://push2his.eastmoney.com/api/qt/stock/trends2/get"
+        params = {
+            "fields1": "f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13",
+            "fields2": "f51,f52,f53,f54,f55,f56,f57,f58",
+            "iscr": "0",
+            "ndays": "5",
+            "secid": f"{market_id}.{code}",
+        }
+        data_key = "trends"
+        columns = [
+            "时间",
+            "开盘",
+            "收盘",
+            "最高",
+            "最低",
+            "成交量",
+            "成交额",
+            "均价",
+        ]
+    else:
+        url = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
+        params = {
+            "secid": f"{market_id}.{code}",
+            "ut": "7eea3edcaed734bea9cbfc24409ed989",
+            "fields1": "f1,f2,f3,f4,f5,f6",
+            "fields2": "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61",
+            "klt": period,
+            "fqt": "1",
+            "beg": "0",
+            "end": "20500000",
+        }
+        data_key = "klines"
+        columns = [
+            "时间",
+            "开盘",
+            "收盘",
+            "最高",
+            "最低",
+            "成交量",
+            "成交额",
+            "振幅",
+            "涨跌幅",
+            "涨跌额",
+            "换手率",
+        ]
+
+    response = requests.get(url, params=params, timeout=15)
+    response.raise_for_status()
+    payload = response.json().get("data")
+    records = payload.get(data_key) if payload else None
+    if not records:
+        raise ValueError("数据源返回空行情")
+    frame = pd.DataFrame([item.split(",") for item in records], columns=columns)
+    if since:
+        frame = frame.loc[
+            pd.to_datetime(frame["时间"], errors="coerce") >= pd.to_datetime(since)
+        ].copy()
+    return frame
 
 
 def fetch(
@@ -30,11 +107,23 @@ def fetch(
             return fetch_history(instrument, since=since)
         return fetch_intraday(instrument, period, since=since)
     if symbol == "spcllhcp":
-        if provider != "yahoo" or period != "day":
-            raise ValueError("标普指数当前仅支持最新行情")
-        from .yahoo import fetch_snapshot
+        if period != "day":
+            raise ValueError("标普指数当前仅支持日线行情")
+        if provider == "ftmarkets":
+            from .ftmarkets import fetch_history
 
-        return fetch_snapshot()
+            return fetch_history(since=since)
+        if provider == "yahoo":
+            from .yahoo import fetch_snapshot
+
+            return fetch_snapshot()
+        raise ValueError("标普指数不支持所请求的数据源")
+    if provider == "csindex":
+        if period != "day":
+            raise ValueError("中证官网当前仅用于日线行情")
+        from .csindex import fetch_history
+
+        return fetch_history(instrument, since=since)
     with contextlib.redirect_stdout(sys.stderr):
         if period != "day" and provider == "sina":
             frame = ak.stock_zh_a_minute(symbol=symbol, period=period, adjust="")
@@ -43,13 +132,7 @@ def fetch(
                 frame["amount"] = float("nan")
             volume_unit = "股"
         elif period != "day":
-            parameters = {"symbol": instrument["code"], "period": period}
-            if since:
-                parameters.update(
-                    start_date=since,
-                    end_date=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                )
-            frame = api("index_zh_hist_min_em", "index_zh_a_hist_min_em")(**parameters)
+            frame = fetch_eastmoney_minutes(instrument, period, since)
             frame = frame.rename(
                 columns={
                     "时间": "date",

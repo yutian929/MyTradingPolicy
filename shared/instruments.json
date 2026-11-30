@@ -634,7 +634,7 @@
     "currency": "人民币",
     "publisher": "标普道琼斯指数",
     "available": true,
-    "history": false,
+    "history": true,
     "minutes": false,
     "unavailable_reason": "",
     "source_url": "https://www.spglobal.com/spdji/zh/indices/dividends-factors/sp-china-a-share-largecap-low-volatility-high-dividend-50-index/",

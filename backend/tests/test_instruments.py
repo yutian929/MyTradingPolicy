@@ -25,6 +25,7 @@ def test_catalog_is_indices_only_and_includes_both_markets():
     assert len({i['category'] for i in items}) == 5
     sp = next(i for i in items if i['code'] == 'SPCLLHCP')
     assert sp['total_return_code'] == 'SPCLLHCT'
+    assert sp['history'] is True
     assert not any(i['code'] == '515450' for i in items)
 
 
@@ -40,18 +41,20 @@ def test_market_selection_routes_symbol_and_rejects_stock_or_fund():
         assert loader.call_count == 1
 
 
-def test_unsupported_sp_history_and_csi_minutes_never_request_other_instruments():
-    with patch('backend.main.load_market') as loader:
+def test_sp_history_is_aggregatable_but_sp_and_csi_minutes_remain_disabled():
+    with patch('backend.main.load_market', return_value=sample()) as loader:
         client = TestClient(app)
         for period in ['week', 'month', 'quarter', 'year', '1', '5', '60']:
             sp = client.get(f'/api/market/spcllhcp?period={period}')
-            assert sp.status_code == 422
-            assert '最新行情' in sp.json()['detail']
+            if period in ['week', 'month', 'quarter', 'year']:
+                assert sp.status_code == 200
+            else:
+                assert sp.status_code == 422
         assert client.get('/api/market/csiH30269?period=1').status_code == 422
         assert client.get('/api/market/csiH30269?period=5').status_code == 422
         for symbol in ['bj899050', 'csi931865', 'csiH30199']:
             assert client.get(f'/api/market/{symbol}?period=5').status_code == 422
-        loader.assert_not_called()
+        assert loader.call_count == 4
 
 
 def test_beijing_source_failure_does_not_fall_back_to_shenzhen(tmp_path, monkeypatch):
@@ -61,8 +64,9 @@ def test_beijing_source_failure_does_not_fall_back_to_shenzhen(tmp_path, monkeyp
     ) as worker:
         with pytest.raises(RuntimeError, match='行情源暂时不可用'):
             market_module.load_market('day', symbol='bj899050')
-    assert worker.call_count == 1
-    assert worker.call_args.args[0][3:] == ['eastmoney', 'day', 'bj899050']
+    assert worker.call_count == 2
+    assert worker.call_args_list[0].args[0][3:] == ['csindex', 'day', 'bj899050']
+    assert worker.call_args_list[1].args[0][3:] == ['eastmoney', 'day', 'bj899050']
 
 
 def test_intraday_uses_one_minute_source_and_latest_session_only():
@@ -116,13 +120,26 @@ def test_incremental_worker_requests_only_overlap_window():
         fetch('eastmoney', 'day', 'sh000001', '2025-02-15')
         parameters = resolver.return_value.call_args.kwargs
         assert parameters['start_date'] == '20250215'
-    minute = frame.rename(columns={
-        'date': '时间', 'open': '开盘', 'high': '最高', 'low': '最低',
-        'close': '收盘', 'volume': '成交量', 'amount': '成交额',
-    })
-    with patch('backend.fetch.api') as resolver:
-        resolver.return_value.return_value = minute
-        fetch('eastmoney', '5', 'sh000001', '2025-02-20 09:30:00')
-        parameters = resolver.return_value.call_args.kwargs
-        assert parameters['start_date'] == '2025-02-20 09:30:00'
-        assert parameters['period'] == '5'
+    with patch('backend.fetch.requests.get') as request:
+        request.return_value.json.return_value = {'data': {'klines': [
+            '2025-02-20 09:25:00,100,101,102,99,1000,10000,0,0,0,0',
+            '2025-02-20 09:30:00,101,102,103,100,1100,12000,0,0,0,0',
+        ]}}
+        result = fetch('eastmoney', '5', 'sh000001', '2025-02-20 09:30:00')
+    assert [row['time'] for row in result['rows']] == ['2025-02-20 09:30:00']
+    assert request.call_args.kwargs['params']['klt'] == '5'
+
+
+@pytest.mark.parametrize('symbol,secid', [
+    ('sh000001', '1.000001'),
+    ('sz399001', '0.399001'),
+])
+def test_eastmoney_minutes_uses_catalog_exchange_without_code_map(symbol, secid):
+    with patch('backend.fetch.requests.get') as request:
+        request.return_value.json.return_value = {'data': {'trends': [
+            '2026-11-30 09:30:00,100,101,102,99,1000,10000,100.5',
+        ]}}
+        result = fetch('eastmoney', '1', symbol)
+    assert len(result['rows']) == 1
+    assert request.call_count == 1
+    assert request.call_args.kwargs['params']['secid'] == secid

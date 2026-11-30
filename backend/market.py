@@ -74,11 +74,15 @@ def load_market(period: str, refresh: bool = False, symbol: str = "sh000001") ->
         ):
             return {**cached, "cache_status": "cached", "warning": None}
         providers = (
-            ["eastmoney", "tencent"] if period == "day" else ["eastmoney", "sina"]
+            ["tencent", "eastmoney", "csindex"]
+            if period == "day"
+            else ["eastmoney", "sina"]
         )
         if symbol.startswith(("csi", "bj")):
-            providers = ["eastmoney"]
-        if symbol == "spcllhcp" or instrument.get("yahoo_symbol"):
+            providers = ["csindex", "eastmoney"] if period == "day" else ["eastmoney"]
+        if symbol == "spcllhcp":
+            providers = ["ftmarkets", "yahoo"]
+        elif instrument.get("yahoo_symbol"):
             providers = ["yahoo"]
         since = incremental_start(cached, period)
         # If an upstream rejects a range or a cache cannot be merged, rebuild once.
@@ -100,10 +104,14 @@ def load_market(period: str, refresh: bool = False, symbol: str = "sh000001") ->
                         cwd=ROOT,
                         capture_output=True,
                         text=True,
-                        timeout=25,
+                        timeout=45 if provider == "csindex" else 25,
                         check=True,
                     )
                     update = json.loads(result.stdout)
+                    # Never replace a usable historical series with a
+                    # snapshot-only fallback during a transient outage.
+                    if cached and cached.get("rows") and not update.get("rows"):
+                        raise ValueError("snapshot fallback cannot replace history")
                     refreshed = (
                         merge_rows(cached, update, period)
                         if request_since

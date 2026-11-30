@@ -78,6 +78,16 @@
   border-radius: 3px;
   padding: 1px 4px;
 }
+.strategy-button:not(:disabled) svg {
+  color: #8a5bc7;
+}
+.strategy-button > span {
+  color: #8057b2;
+  background: #f0eafa;
+}
+.layout-button svg {
+  color: #718096;
+}
 .candle-info {
   display: flex;
   align-items: center;
@@ -166,6 +176,22 @@
   font-size: 10px;
   font-weight: 400;
   margin-left: 3px;
+}
+.strategy-legend {
+  gap: 12px;
+}
+.signal-status {
+  min-width: 38px;
+  text-align: center;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: #f0f2f5;
+  color: #7d8796;
+  font-weight: 600;
+}
+.signal-status.signal-1 {
+  color: #d83b3c;
+  background: #fff0f0;
 }
 .chart-bottom {
   display: flex;

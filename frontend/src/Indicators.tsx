@@ -7,7 +7,6 @@ import {
   validParameters,
   type Settings,
   type Indicator,
-  type SubIndicator,
 } from "./types";
 const definitions: {
   key: Indicator;
@@ -74,17 +73,6 @@ export function Indicators({
   useEffect(() => {
     ref.current?.showModal();
   }, []);
-  const enabledPanes = draft.paneOrder.filter((key) => draft.enabled.includes(key));
-  function movePane(key: SubIndicator, direction: -1 | 1) {
-    const target = enabledPanes[enabledPanes.indexOf(key) + direction];
-    if (!target) return;
-    setDraft((s) => {
-      const paneOrder = [...s.paneOrder];
-      const from = paneOrder.indexOf(key), to = paneOrder.indexOf(target);
-      [paneOrder[from], paneOrder[to]] = [paneOrder[to], paneOrder[from]];
-      return { ...s, paneOrder };
-    });
-  }
   const invalid = !validParameters(draft);
   function toggle(key: Indicator) {
     setDraft((s) => ({
@@ -130,20 +118,6 @@ export function Indicators({
         />
       </div>
       <div className="indicator-list">
-        <section className="pane-order" aria-label="副图排序">
-          <h3>副图排序</h3>
-          <p>从上到下排列已启用的副图，主图固定在最上方。</p>
-          {enabledPanes.length === 0 && <p>启用副图指标后，可在这里调整顺序。</p>}
-          <ol>
-            {enabledPanes.map((key, index) => (
-              <li key={key}>
-                <span>{index + 1}. {key} · {key === "VOL" ? "成交量" : key === "MACD" ? "平滑异同移动平均线" : "均线偏离率"}</span>
-                <button className="secondary" aria-label={`上移 ${key}`} disabled={index === 0} onClick={() => movePane(key, -1)}>上移</button>
-                <button className="secondary" aria-label={`下移 ${key}`} disabled={index === enabledPanes.length - 1} onClick={() => movePane(key, 1)}>下移</button>
-              </li>
-            ))}
-          </ol>
-        </section>
         {definitions
           .filter((x) =>
             (x.key + x.name).toLowerCase().includes(search.toLowerCase()),

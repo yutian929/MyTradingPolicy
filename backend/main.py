@@ -68,8 +68,8 @@ def market(
         # A time-sharing chart represents the latest trading session only.
         trading_dates = raw["time"].astype(str).str.slice(0, 10)
         raw = raw.loc[trading_dates == trading_dates.iloc[-1]].copy()
-    raw["volume"] = pd.to_numeric(raw["volume"], errors="coerce")
-    raw["amount"] = pd.to_numeric(raw["amount"], errors="coerce")
+    for column in ["open", "high", "low", "close", "volume", "amount"]:
+        raw[column] = pd.to_numeric(raw[column], errors="coerce")
     bars = aggregate(raw, period)
     rows = calculate(
         bars,

@@ -1,5 +1,12 @@
 export type SubIndicator = "VOL" | "MACD" | "BIAS";
+export type Strategy = "UNDERWATER_MACD";
+export type PaneKey = SubIndicator | Strategy;
 export type Indicator = "BOLL" | "EMA" | "VOL" | "MACD" | "BIAS";
+export type UnderwaterMacdParameters = {
+  volumePercentile: number;
+  lightGreenDays: number;
+  difPercentile: number;
+};
 export type Period =
   | "day"
   | "week"
@@ -13,9 +20,9 @@ export type Period =
   | "5";
 export type Bar = {
   time: string;
-  open: number;
-  high: number;
-  low: number;
+  open: number | null;
+  high: number | null;
+  low: number | null;
   close: number;
   volume: number | null;
   amount: number | null;
@@ -33,7 +40,11 @@ export type Bar = {
 };
 export type Settings = {
   enabled: Indicator[];
-  paneOrder: SubIndicator[];
+  strategies: Strategy[];
+  paneOrder: PaneKey[];
+  strategyParameters: {
+    underwaterMacd: UnderwaterMacdParameters;
+  };
   bias: number[];
   boll: [number, number];
   ema: [number, number, number, number, number];
@@ -60,7 +71,7 @@ export type Market = {
     fetched_at: string;
     cache_status: string;
     warning: string | null;
-    data_kind?: "snapshot";
+    data_kind?: "snapshot" | "history" | "close_only";
     coverage_note?: string;
     volume_unit?: string;
     amount_unit?: string;
@@ -70,7 +81,15 @@ export type Market = {
 };
 export const DEFAULTS: Settings = {
   enabled: ["BOLL", "EMA", "VOL", "MACD"],
-  paneOrder: ["VOL", "MACD", "BIAS"],
+  strategies: [],
+  paneOrder: ["VOL", "MACD", "BIAS", "UNDERWATER_MACD"],
+  strategyParameters: {
+    underwaterMacd: {
+      volumePercentile: 10,
+      lightGreenDays: 2,
+      difPercentile: 20,
+    },
+  },
   bias: [5, 10, 20],
   boll: [20, 2],
   ema: [5, 10, 20, 50, 200],
@@ -111,9 +130,17 @@ export function validParameters(s: Settings): boolean {
     Number.isInteger(v) && v >= min && v <= max;
   return (
     Array.isArray(s.paneOrder) &&
-    s.paneOrder.length === 3 &&
-    new Set(s.paneOrder).size === 3 &&
-    s.paneOrder.every((key) => ["VOL", "MACD", "BIAS"].includes(key)) &&
+    s.paneOrder.length === 4 &&
+    new Set(s.paneOrder).size === 4 &&
+    s.paneOrder.every((key) => ["VOL", "MACD", "BIAS", "UNDERWATER_MACD"].includes(key)) &&
+    Array.isArray(s.strategies) &&
+    s.strategies.every((key) => key === "UNDERWATER_MACD") &&
+    new Set(s.strategies).size === s.strategies.length &&
+    s.strategyParameters != null &&
+    s.strategyParameters.underwaterMacd != null &&
+    integer(s.strategyParameters.underwaterMacd.volumePercentile, 1, 100) &&
+    integer(s.strategyParameters.underwaterMacd.lightGreenDays, 1, 30) &&
+    integer(s.strategyParameters.underwaterMacd.difPercentile, 1, 100) &&
     Array.isArray(s.bias) &&
     (!s.enabled.includes("BIAS") || s.bias.length > 0) &&
     s.bias.every((v) => Number.isSafeInteger(v) && v > 0) &&

@@ -136,7 +136,9 @@ export function useMarket(settings: Settings) {
     };
   }, [selected.symbol, period, paramKey, revision]);
   useEffect(() => {
-    if (period !== "1" || !selected.available || !selected.minutes) return;
+    const intraday = period === "1";
+    const liveDaily = period === "day";
+    if ((!intraday && !liveDaily) || !selected.available || (intraday && !selected.minutes)) return;
     const timer = window.setInterval(() => {
       if (
         document.visibilityState === "visible" &&
@@ -144,9 +146,10 @@ export function useMarket(settings: Settings) {
         isTradingSession(selected.market)
       ) {
         automaticRefreshRef.current = true;
+        if (liveDaily) refreshRef.current = true;
         setRevision((value) => value + 1);
       }
-    }, 15_000);
+    }, intraday ? 15_000 : 60_000);
     return () => window.clearInterval(timer);
   }, [period, selected.available, selected.market, selected.minutes, selected.symbol]);
   const quote =
