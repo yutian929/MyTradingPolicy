@@ -174,3 +174,23 @@
   text-align: center;
   color: #99a6b6;
 }
+
+.bias-settings { margin-left: 62px; display: grid; gap: 10px; }
+.bias-periods { display: flex; flex-wrap: wrap; gap: 6px; }
+.bias-periods button { padding: 6px 9px; border: 1px solid #e2e7ef; border-radius: 5px; font-size: 12px; }
+.bias-periods button[aria-pressed="true"] { color: #3267de; background: #edf3ff; border-color: #a5bce9; }
+.bias-custom { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; }
+.bias-custom label { display: grid; gap: 5px; color: #718096; font-size: 11px; }
+.bias-custom input { width: 150px; padding: 7px; border: 1px solid #e2e7ef; border-radius: 4px; }
+.bias-settings p { margin: 0; font-size: 11px; color: #8796aa; }
+.bias-legend { max-width: calc(100% - 95px); overflow-x: auto; white-space: nowrap; pointer-events: auto; }
+.bias-legend > * { flex-shrink: 0; }
+@media (max-width: 800px) { .bias-settings { margin-left: 0; } .chart-legend.bias-legend { overflow-x: auto; } }
+
+.pane-order { padding: 12px 0 16px; border-bottom: 1px solid #e9edf2; }
+.pane-order h3 { font-size: 14px; }
+.pane-order p { font-size: 11px; color: #8796aa; margin: 7px 0; }
+.pane-order ol { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.pane-order li { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.pane-order li > span { flex: 1; min-width: 0; }
+.pane-order button { padding: 5px 8px; flex-shrink: 0; }

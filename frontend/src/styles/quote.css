@@ -8,11 +8,12 @@
   max-width: 470px;
 }
 .quote-panel {
-  min-height: 132px;
+  min-height: 96px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  padding: 23px 26px;
-  gap: 48px;
+  padding: 12px 20px;
+  gap: 28px;
   border-bottom: 1px solid var(--border);
 }
 .instrument {
@@ -24,7 +25,7 @@
   gap: 10px;
 }
 h1 {
-  font-size: 19px;
+  font-size: 16px;
   letter-spacing: 0.015em;
   font-weight: 650;
 }
@@ -45,10 +46,10 @@ h1 {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin: 8px 0 8px;
+  margin: 6px 0;
 }
 .price-line > strong {
-  font-size: 34px;
+  font-size: 28px;
   line-height: 1;
   font-weight: 600;
   letter-spacing: -1px;
@@ -90,9 +91,9 @@ h1 {
 .quote-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(125px, 170px));
-  gap: 17px 35px;
+  gap: 10px 24px;
   border-left: 1px solid var(--border);
-  padding-left: 35px;
+  padding-left: 24px;
 }
 .metric {
   display: flex;
@@ -114,7 +115,7 @@ h1 {
   margin-left: auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   align-items: flex-end;
   color: #a0a9b5;
   font-size: 11px;

@@ -1,13 +1,9 @@
 @media (max-width: 800px) {
-  .breadcrumb > span,
-  .breadcrumb > svg {
-    flex-shrink: 0;
-  }
   .index-picker {
     position: fixed;
     left: 12px;
     right: 12px;
-    top: 108px;
+    top: 96px;
     width: auto;
     max-width: none;
   }
@@ -27,23 +23,23 @@
   }
   .quote-metrics {
     grid-template-columns: repeat(3, 190px);
-    gap: 18px 55px;
+    gap: 10px 40px;
   }
   .app-header {
     padding: 0 40px;
   }
   main {
-    padding: 0 32px;
+    padding: 10px 24px 0;
   }
 }
 @media (max-width: 1200px) {
   .quote-panel {
     gap: 25px;
-    padding: 20px;
+    padding: 12px 16px;
   }
   .quote-metrics {
     padding-left: 25px;
-    gap: 16px 24px;
+    gap: 10px 18px;
     grid-template-columns: repeat(3, minmax(100px, 1fr));
     flex: 1;
   }
@@ -54,7 +50,7 @@
     gap: 0;
   }
   .period-tabs button {
-    padding: 0 10px;
+    padding: 8px 10px 0;
   }
   .chart-toolbar {
     padding: 0 12px;
@@ -66,7 +62,7 @@
     padding: 0 24px;
   }
   main {
-    padding: 0 18px;
+    padding: 10px 16px 0;
   }
 }
 @media (max-width: 800px) {
@@ -79,46 +75,42 @@
     overflow: visible;
   }
   main {
+    overflow: visible;
     display: block;
   }
   .market-workspace {
     display: block;
   }
   .app-header {
-    height: 63px;
-    padding: 0 16px;
-    gap: 18px;
+    height: auto;
+    min-height: 48px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    gap: 8px 12px;
   }
   .brand > span:last-child {
     font-size: 15px;
   }
   .brand-mark {
-    width: 32px;
-    height: 32px;
+    width: 26px;
+    height: 26px;
   }
   .header-divider,
   .scope-label,
   .hover-hint {
     display: none;
   }
-  nav {
-    gap: 0;
-  }
-  .nav-current {
-    font-size: 12px;
+  .market-controls {
+    flex: 1;
   }
   main {
     padding: 0 10px;
   }
-  .breadcrumb {
-    height: 40px;
-    font-size: 11px;
-  }
   .quote-panel {
     align-items: flex-start;
-    gap: 18px;
+    gap: 12px;
     flex-wrap: wrap;
-    padding: 18px 16px;
+    padding: 12px;
   }
   .instrument {
     min-width: 240px;
@@ -126,12 +118,12 @@
   .quote-metrics {
     padding-left: 0;
     border: 0;
-    gap: 12px 26px;
+    gap: 8px 16px;
     flex-basis: 100%;
     grid-template-columns: repeat(3, 1fr);
   }
   .price-line > strong {
-    font-size: 31px;
+    font-size: 28px;
   }
   .quote-time {
     font-size: 10px;
@@ -171,8 +163,8 @@
     display: none;
   }
   .chart-stage {
-    height: 590px;
-    min-height: 450px;
+    height: auto;
+    min-height: 350px;
   }
   .chart-legend {
     font-size: 10px;
@@ -264,4 +256,11 @@
   .is-loading svg {
     animation: none;
   }
+}
+
+@media (max-width: 480px) {
+  .brand > span:last-child { font-size: 13px; }
+  .market-controls { flex-basis: 100%; }
+  .quote-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric { gap: 8px; font-size: 11px; }
 }

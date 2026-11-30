@@ -9,10 +9,12 @@ export function initialSettings(): Settings {
     if (s && Array.isArray(s.ema) && s.ema.length === 3) {
       s.ema = [...s.ema, 50, 200];
     }
+    if (s && s.paneOrder === undefined) s.paneOrder = [...DEFAULTS.paneOrder];
+    if (s && s.bias === undefined) s.bias = [...DEFAULTS.bias];
     if (
       s &&
       Array.isArray(s.enabled) &&
-      s.enabled.every((x: string) => DEFAULTS.enabled.includes(x as never)) &&
+      s.enabled.every((x: string) => [...DEFAULTS.enabled, "BIAS"].includes(x as never)) &&
       ["boll", "ema", "macd"].every(
         (k) =>
           Array.isArray(s[k]) &&

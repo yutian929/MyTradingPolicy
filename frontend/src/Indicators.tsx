@@ -1,3 +1,5 @@
+import { BIAS_PRESETS, periodLabel } from "./bias";
+import type { Period } from "./types";
 import { useEffect, useRef, useState } from "react";
 import { X, Search, SlidersHorizontal, Check, RotateCcw } from "lucide-react";
 import {
@@ -5,6 +7,7 @@ import {
   validParameters,
   type Settings,
   type Indicator,
+  type SubIndicator,
 } from "./types";
 const definitions: {
   key: Indicator;
@@ -14,6 +17,7 @@ const definitions: {
   fields: string[];
   group: "boll" | "ema" | "macd" | null;
 }[] = [
+  { key: "BIAS", name: "均线偏离率", place: "副图", description: "收盘价相对简单移动均线的偏离百分比，0% 表示价格等于均线。", fields: [], group: null },
   {
     key: "BOLL",
     name: "布林带",
@@ -49,19 +53,38 @@ const definitions: {
 ];
 export function Indicators({
   settings,
+  period,
   onClose,
   onApply,
 }: {
   settings: Settings;
+  period: Period;
   onClose: () => void;
   onApply: (s: Settings) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState<Settings>(structuredClone(settings));
+  const [custom, setCustom] = useState("");
+  const customValue = Number(custom);
+  const customValid = custom.trim() !== "" && Number.isSafeInteger(customValue) && customValue > 0;
+  function togglePeriod(value: number) {
+    setDraft((s) => ({ ...s, bias: (s.bias.includes(value) ? s.bias.filter((n) => n !== value) : [...s.bias, value]).sort((a, b) => a - b) }));
+  }
   const [search, setSearch] = useState("");
   useEffect(() => {
     ref.current?.showModal();
   }, []);
+  const enabledPanes = draft.paneOrder.filter((key) => draft.enabled.includes(key));
+  function movePane(key: SubIndicator, direction: -1 | 1) {
+    const target = enabledPanes[enabledPanes.indexOf(key) + direction];
+    if (!target) return;
+    setDraft((s) => {
+      const paneOrder = [...s.paneOrder];
+      const from = paneOrder.indexOf(key), to = paneOrder.indexOf(target);
+      [paneOrder[from], paneOrder[to]] = [paneOrder[to], paneOrder[from]];
+      return { ...s, paneOrder };
+    });
+  }
   const invalid = !validParameters(draft);
   function toggle(key: Indicator) {
     setDraft((s) => ({
@@ -107,6 +130,20 @@ export function Indicators({
         />
       </div>
       <div className="indicator-list">
+        <section className="pane-order" aria-label="副图排序">
+          <h3>副图排序</h3>
+          <p>从上到下排列已启用的副图，主图固定在最上方。</p>
+          {enabledPanes.length === 0 && <p>启用副图指标后，可在这里调整顺序。</p>}
+          <ol>
+            {enabledPanes.map((key, index) => (
+              <li key={key}>
+                <span>{index + 1}. {key} · {key === "VOL" ? "成交量" : key === "MACD" ? "平滑异同移动平均线" : "均线偏离率"}</span>
+                <button className="secondary" aria-label={`上移 ${key}`} disabled={index === 0} onClick={() => movePane(key, -1)}>上移</button>
+                <button className="secondary" aria-label={`下移 ${key}`} disabled={index === enabledPanes.length - 1} onClick={() => movePane(key, 1)}>下移</button>
+              </li>
+            ))}
+          </ol>
+        </section>
         {definitions
           .filter((x) =>
             (x.key + x.name).toLowerCase().includes(search.toLowerCase()),
@@ -132,6 +169,33 @@ export function Indicators({
                 </span>
               </button>
               <p>{def.description}</p>
+              {def.key === "BIAS" && (
+                <div className="bias-settings">
+                  <div className="bias-periods" aria-label="BIAS 预设周期">
+                    {BIAS_PRESETS.map((value) => (
+                      <button key={value} aria-pressed={draft.bias.includes(value)} onClick={() => togglePeriod(value)}>
+                        {periodLabel(value, period)}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="bias-custom">
+                    <label>自定义周期（根 K 线）
+                      <input aria-label="BIAS 自定义周期" inputMode="numeric" value={custom}
+                        placeholder="例如 45" onChange={(e) => setCustom(e.target.value)} />
+                    </label>
+                    <button className="secondary" disabled={!customValid || draft.bias.includes(customValue)}
+                      onClick={() => { togglePeriod(customValue); setCustom(""); }}>添加</button>
+                  </div>
+                  {custom !== "" && !customValid && <p role="alert">请输入有效的正整数周期。</p>}
+                  <div className="bias-periods" aria-label="BIAS 自定义已选周期">
+                    {draft.bias.filter((value) => !BIAS_PRESETS.includes(value)).map((value) => (
+                      <button key={value} aria-pressed="true" aria-label={`移除 ${periodLabel(value, period)}`}
+                        onClick={() => togglePeriod(value)}>{periodLabel(value, period)} ×</button>
+                    ))}
+                  </div>
+                  <p>可多选；不足所选周期的历史数据不绘制曲线。</p>
+                </div>
+              )}
               {def.group && (
                 <div className="parameter-fields">
                   {def.fields.map((field, i) => (
@@ -182,7 +246,7 @@ export function Indicators({
       </div>
       {invalid && (
         <p className="form-error">
-          请输入有效参数，MACD 快线周期须小于慢线周期。
+          请输入有效参数；启用 BIAS 时至少选择一个周期，MACD 快线须小于慢线。
         </p>
       )}
       <div className="dialog-footer">

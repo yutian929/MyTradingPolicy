@@ -1,11 +1,12 @@
 .app-header {
-  height: 76px;
+  height: 52px;
+  flex-shrink: 0;
   background: white;
   display: flex;
   align-items: center;
-  padding: 0 36px;
+  padding: 0 24px;
   border-bottom: 1px solid var(--border);
-  gap: 30px;
+  gap: 20px;
 }
 .brand {
   display: flex;
@@ -13,51 +14,32 @@
   align-items: center;
 }
 .brand-mark {
-  height: 37px;
-  width: 37px;
+  height: 28px;
+  width: 28px;
   background: #3267de;
   display: grid;
   place-items: center;
-  border-radius: 10px;
+  border-radius: 7px;
   color: white;
 }
 .brand > span:last-child {
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 650;
   letter-spacing: 0.04em;
   line-height: 1.35;
 }
-.brand small {
-  display: block;
-  font-size: 9px;
-  letter-spacing: 0.19em;
-  color: #9aa5b4;
-  font-weight: 500;
-  margin-top: 4px;
-}
 .header-divider {
-  height: 27px;
+  height: 22px;
   width: 1px;
   background: var(--border);
+  flex-shrink: 0;
 }
-nav {
-  display: flex;
-  gap: 30px;
-  height: 100%;
-  align-items: center;
-}
-.nav-current {
-  height: 100%;
+.market-controls {
   display: flex;
   align-items: center;
-  border-bottom: 2px solid var(--blue);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--blue);
-}
-.scope-label {
-  color: #929aa7;
-  font-size: 13px;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
 }
 .app-shell {
   height: 100dvh;
@@ -70,29 +52,15 @@ main {
   min-height: 0;
   width: 100%;
   max-width: 2560px;
-  margin: auto;
-  padding: 0 28px;
+  margin: 0 auto;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 10px 20px 0;
   display: flex;
   flex-direction: column;
 }
-.breadcrumb {
-  flex: 0 0 54px;
-  height: 54px;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  color: #919aa7;
-  font-size: 12px;
-}
-.breadcrumb strong {
-  color: #526074;
-  font-weight: 500;
-}
-.breadcrumb svg {
-  color: #b5bdc8;
-}
 .market-workspace {
-  flex: 1;
+  flex: 0 0 auto;
   min-height: 0;
   background: white;
   border: 1px solid #e3e8ef;

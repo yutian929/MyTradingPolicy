@@ -3,7 +3,6 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   Activity,
   BarChart3,
-  ChevronRight,
   ChevronDown,
   SlidersHorizontal,
   RefreshCw,
@@ -43,7 +42,6 @@ export function App() {
     refresh,
   } = useMarket(settings);
   const [modal, setModal] = useState(false);
-  const [range, setRange] = useState(240);
   const [reset, setReset] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const workspace = useRef<HTMLElement>(null);
@@ -86,19 +84,11 @@ export function App() {
             <Activity size={22} />
           </span>
           <span>
-            指数研究台<small>INDEX STUDIO</small>
+            指数研究台
           </span>
         </a>
         <div className="header-divider" />
-        <nav aria-label="主导航">
-          <span className="nav-current">行情分析</span>
-          <span className="scope-label">{selected.market} · 指数</span>
-        </nav>
-      </header>
-      <main>
-        <div className="breadcrumb">
-          <span>市场概览</span>
-          <ChevronRight size={13} />
+        <div className="market-controls" role="group" aria-label="市场与指数选择">
           <label className="market-selector">
             <select
               aria-label="选择市场"
@@ -119,13 +109,14 @@ export function App() {
             </select>
             <ChevronDown size={13} aria-hidden="true" />
           </label>
-          <ChevronRight size={13} />
           <IndexSelector
             key={selected.market}
             selected={selected}
             onSelect={selectIndex}
           />
         </div>
+      </header>
+      <main>
         <section className="market-workspace" ref={workspace}>
           <QuotePanel
             selected={selected}
@@ -251,7 +242,7 @@ export function App() {
               </span>
               <span className="hover-hint">
                 <Crosshair size={12} />
-                {hover ? "十字光标已联动" : "移动光标查看历史数据"}
+                {hover ? "十字光标已联动" : "最多查看近10年 · 图内滚轮缩放 · 图外滚轮滚动"}
               </span>
             </div>
           )}
@@ -295,7 +286,6 @@ export function App() {
                   ema: activeData.parameters.ema as Settings["ema"],
                   macd: activeData.parameters.macd as Settings["macd"],
                 }}
-                range={range}
                 reset={reset}
                 onHover={setHover}
               />
@@ -355,32 +345,13 @@ export function App() {
                   <span>当日分时</span>
                   <b>交易时段每 15 秒自动刷新</b>
                 </div>
-              ) : (
-                <div className="ranges">
-                  <span>显示范围</span>
-                  {[
-                    [20, "20根"],
-                    [60, "60根"],
-                    [120, "120根"],
-                    [240, "240根"],
-                    [0, "全部"],
-                  ].map(([n, label]) => (
-                    <button
-                      key={n}
-                      className={range === n ? "selected" : ""}
-                      onClick={() => setRange(n as number)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
+              ) : null}
               <button
                 className="reset-view"
                 onClick={() => setReset((v) => v + 1)}
               >
                 <RotateCcw size={13} />
-                重置视图
+                {period === "1" ? "重置视图" : "恢复近一年"}
               </button>
               <span className="timezone">
                 {usMarket ? "美东交易日 · ET" : "UTC+8"}
@@ -414,6 +385,7 @@ export function App() {
       </main>
       {modal && (
         <Indicators
+          period={period}
           settings={settings}
           onClose={() => setModal(false)}
           onApply={apply}

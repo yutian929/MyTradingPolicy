@@ -1,4 +1,5 @@
-export type Indicator = "BOLL" | "EMA" | "VOL" | "MACD";
+export type SubIndicator = "VOL" | "MACD" | "BIAS";
+export type Indicator = "BOLL" | "EMA" | "VOL" | "MACD" | "BIAS";
 export type Period =
   | "day"
   | "week"
@@ -32,6 +33,8 @@ export type Bar = {
 };
 export type Settings = {
   enabled: Indicator[];
+  paneOrder: SubIndicator[];
+  bias: number[];
   boll: [number, number];
   ema: [number, number, number, number, number];
   macd: [number, number, number];
@@ -67,6 +70,8 @@ export type Market = {
 };
 export const DEFAULTS: Settings = {
   enabled: ["BOLL", "EMA", "VOL", "MACD"],
+  paneOrder: ["VOL", "MACD", "BIAS"],
+  bias: [5, 10, 20],
   boll: [20, 2],
   ema: [5, 10, 20, 50, 200],
   macd: [12, 26, 9],
@@ -105,6 +110,14 @@ export function validParameters(s: Settings): boolean {
   const integer = (v: number, min: number, max: number) =>
     Number.isInteger(v) && v >= min && v <= max;
   return (
+    Array.isArray(s.paneOrder) &&
+    s.paneOrder.length === 3 &&
+    new Set(s.paneOrder).size === 3 &&
+    s.paneOrder.every((key) => ["VOL", "MACD", "BIAS"].includes(key)) &&
+    Array.isArray(s.bias) &&
+    (!s.enabled.includes("BIAS") || s.bias.length > 0) &&
+    s.bias.every((v) => Number.isSafeInteger(v) && v > 0) &&
+    new Set(s.bias).size === s.bias.length &&
     integer(s.boll[0], 2, 250) &&
     Number.isFinite(s.boll[1]) &&
     s.boll[1] >= 0.1 &&

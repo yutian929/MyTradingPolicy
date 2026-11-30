@@ -112,8 +112,8 @@
   color: #b1b8c3;
 }
 .chart-stage {
-  flex: 1;
-  min-height: 0;
+  flex: 0 0 auto;
+  min-height: 350px;
   position: relative;
 }
 .chart-wrap {
@@ -307,10 +307,13 @@
   border-radius: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-y: auto;
+}
+.market-workspace:fullscreen > * {
+  flex-shrink: 0;
 }
 .market-workspace:fullscreen .chart-stage {
-  flex: 1;
+  flex: 0 0 auto;
   min-height: 350px;
   height: auto;
 }

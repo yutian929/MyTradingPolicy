@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { historyStart } from "./historyWindow";
+import { calculateBias, BIAS_COLORS, periodLabel } from "./bias";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createChart,
   CandlestickSeries,
@@ -29,28 +31,47 @@ const toTime = (t: string): Time =>
   t.length === 10
     ? t
     : ((Date.parse(t.replace(" ", "T") + "Z") / 1000) as UTCTimestamp);
+function defaultRange(data: Market) {
+  const last = data.bars.at(-1);
+  if (!last) return { from: 0, to: 1 };
+  const first = historyStart(data.bars, 1);
+  return { from: data.period === "1" ? 0 : Math.max(0, first), to: data.bars.length - 1 + 5 };
+}
+
 export function Chart({
-  data,
+  data: sourceData,
   settings,
-  range,
   reset,
   onHover,
 }: {
   data: Market;
   settings: Settings;
-  range: number;
   reset: number;
   onHover: (bar: Bar | null) => void;
 }) {
+  const start = useMemo(() => historyStart(sourceData.bars, 10), [sourceData]);
+  const data = useMemo(() => ({ ...sourceData, bars: sourceData.bars.slice(start) }), [sourceData, start]);
   const host = useRef<HTMLDivElement>(null);
+  const paneHeights = useRef<Record<string, number>>({});
   const chartRef = useRef<IChartApi | null>(null);
   const [current, setCurrent] = useState<Bar>(data.bars.at(-1)!);
-  const [tops, setTops] = useState({ volume: 0, macd: 0 });
+  const [tops, setTops] = useState({ volume: 0, macd: 0, bias: 0 });
   const hoverRef = useRef(onHover);
   hoverRef.current = onHover;
+  const biasKey = settings.bias.join(",");
+  const biasLines = useMemo(() => settings.bias.map((period, index) => ({
+    period, color: BIAS_COLORS[index % BIAS_COLORS.length],
+    values: calculateBias(sourceData.bars.map((bar) => bar.close), period).slice(start),
+  })), [sourceData, start, biasKey]);
+  const currentIndex = data.bars.findIndex((bar) => bar.time === current.time);
   const active = settings.enabled;
   const isIntraday = data.period === "1";
   const showVolume = active.includes("VOL") && data.bars.some((bar) => bar.volume != null);
+  const orderKey = settings.paneOrder.join(",");
+  const visiblePanes = settings.paneOrder.filter((key) => key === "VOL" ? showVolume : !isIntraday && active.includes(key));
+  const paneNames = ["price", ...visiblePanes.map((key) => key === "VOL" ? "volume" : key.toLowerCase())];
+  const defaultHeights: Record<string, number> = { price: 440, volume: 160, macd: 200, bias: 200 };
+  const chartHeight = paneNames.reduce((sum, name) => sum + defaultHeights[name], 32);
   useEffect(() => {
     if (!host.current) return;
     const bars = data.bars;
@@ -64,11 +85,15 @@ export function Chart({
         fontSize: 11,
         attributionLogo: false,
         panes: {
-          separatorColor: "#e9edf2",
-          separatorHoverColor: "#dce3ec",
-          enableResize: false,
+          separatorColor: "#d3dce9",
+          separatorHoverColor: "#7399e4",
+          enableResize: true,
         },
       },
+      // The chart consumes wheel zoom only inside its canvas; outside it the page scrolls.
+      // Keep vertical touch swipes available for page navigation.
+      handleScroll: { mouseWheel: false, vertTouchDrag: false },
+      handleScale: { mouseWheel: true },
       grid: {
         vertLines: { color: "#f0f2f5" },
         horzLines: { color: "#f0f2f5" },
@@ -98,7 +123,9 @@ export function Chart({
         rightOffset: 8,
         lockVisibleTimeRangeOnResize: true,
         barSpacing: 7,
-        minBarSpacing: 2,
+        minBarSpacing: 0.01,
+        fixLeftEdge: true,
+        fixRightEdge: true,
       },
       localization: {
         locale: "zh-CN",
@@ -166,8 +193,10 @@ export function Chart({
     }
     let volumePane = -1,
       macdPane = -1,
+      biasPane = -1,
       next = 1;
-    if (showVolume) {
+    for (const paneKey of visiblePanes) {
+    if (paneKey === "VOL") {
       volumePane = next++;
       const vol = chart.addSeries(
         HistogramSeries,
@@ -189,7 +218,7 @@ export function Chart({
         .priceScale()
         .applyOptions({ scaleMargins: { top: 0.3, bottom: 0.03 } });
     }
-    if (!isIntraday && active.includes("MACD")) {
+    if (paneKey === "MACD") {
       macdPane = next++;
       const macd = chart.addSeries(
         HistogramSeries,
@@ -223,6 +252,27 @@ export function Chart({
         axisLabelVisible: false,
       });
     }
+    if (paneKey === "BIAS") {
+      biasPane = next++;
+      // A zero series keeps the baseline visible even during warm-up.
+      const baseline = chart.addSeries(LineSeries, {
+        color: "#b5bdc8", lineWidth: 1, lineStyle: LineStyle.Dashed,
+        priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+        priceFormat: { type: "custom", formatter: (value: number) => `${value.toFixed(2)}%`, minMove: 0.01 },
+      }, biasPane);
+      baseline.setData(bars.map((bar) => ({ time: toTime(bar.time), value: 0 })));
+      baseline.priceScale().applyOptions({ scaleMargins: { top: 0.3, bottom: 0.1 } });
+      biasLines.forEach(({ color, values }) => {
+        const series = chart.addSeries(LineSeries, {
+          color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false,
+          priceFormat: { type: "custom", formatter: (value: number) => `${value.toFixed(2)}%`, minMove: 0.01 },
+        }, biasPane);
+        series.setData(bars.map((bar, index) => values[index] == null
+          ? { time: toTime(bar.time) }
+          : { time: toTime(bar.time), value: values[index]! }));
+      });
+    }
+    }
     const lookup = new Map(bars.map((b) => [toTime(b.time), b]));
     chart.subscribeCrosshairMove((param) => {
       const bar = param.time ? lookup.get(param.time) : undefined;
@@ -230,15 +280,15 @@ export function Chart({
       hoverRef.current(bar ?? null);
     });
     const panes = chart.panes();
-    panes[0].setStretchFactor(
-      0.6 + (volumePane < 0 ? 0.135 : 0) + (macdPane < 0 ? 0.265 : 0),
-    );
-    if (volumePane >= 0) panes[volumePane].setStretchFactor(0.135);
-    if (macdPane >= 0) panes[macdPane].setStretchFactor(0.265);
+    panes.forEach((pane, index) => {
+      const name = paneNames[index];
+      pane.setStretchFactor(paneHeights.current[name] ?? defaultHeights[name]);
+    });
     function positionLegends() {
       if (!host.current) return;
       const origin = host.current.getBoundingClientRect().top;
       setTops({
+        bias: biasPane >= 0 ? (panes[biasPane].getHTMLElement()?.getBoundingClientRect().top ?? origin) - origin : 0,
         volume:
           volumePane >= 0
             ? (panes[volumePane].getHTMLElement()?.getBoundingClientRect()
@@ -256,33 +306,37 @@ export function Chart({
       const element = pane.getHTMLElement();
       if (element) observer.observe(element);
     });
+    // The library can finish laying out the adjacent pane after its resize event.
+    let legendFrame = 0;
+    const finishResize = () => {
+      cancelAnimationFrame(legendFrame);
+      legendFrame = requestAnimationFrame(positionLegends);
+    };
+    window.addEventListener("mouseup", finishResize);
+    window.addEventListener("pointerup", finishResize);
+    window.addEventListener("touchend", finishResize);
     positionLegends();
-    chart
-      .timeScale()
-      .setVisibleLogicalRange({
-        from: isIntraday ? 0 : Math.max(0, bars.length - 240),
-        to: bars.length + 5,
-      });
+    chart.timeScale().setVisibleLogicalRange(defaultRange(data));
     return () => {
+      panes.forEach((pane, index) => {
+        paneHeights.current[paneNames[index]] = pane.getHeight();
+      });
+      cancelAnimationFrame(legendFrame);
+      window.removeEventListener("mouseup", finishResize);
+      window.removeEventListener("pointerup", finishResize);
+      window.removeEventListener("touchend", finishResize);
       observer.disconnect();
       chart.remove();
       chartRef.current = null;
     };
-  }, [data, active.join(",")]);
+  }, [data, active.join(","), biasKey, orderKey]);
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
-    const total = data.bars.length;
-    chart
-      .timeScale()
-      .setVisibleLogicalRange({
-        from:
-          isIntraday || range === 0 ? 0 : Math.max(0, total - range),
-        to: total + 5,
-      });
-  }, [range, reset, data, active.join(",")]);
+    chart.timeScale().setVisibleLogicalRange(defaultRange(data));
+  }, [reset, data, active.join(","), biasKey, orderKey]);
   return (
-    <div className="chart-wrap">
+    <div className="chart-wrap" style={{ height: chartHeight }}>
       <div ref={host} className="chart-canvas" data-testid="market-chart" />
       <div className="chart-legend price-legend">
         {!isIntraday && active.includes("BOLL") && (
@@ -308,6 +362,16 @@ export function Chart({
           </div>
         )}
       </div>
+      {!isIntraday && active.includes("BIAS") && (
+        <div className="chart-legend bias-legend" style={{ top: tops.bias + 8 }}>
+          <b>BIAS</b>
+          {biasLines.map(({ period, color, values }) => (
+            <span key={period} style={{ color }}>
+              {periodLabel(period, data.period)} : {values[currentIndex] == null ? "—" : `${number(values[currentIndex])}%`}
+            </span>
+          ))}
+        </div>
+      )}
       {showVolume && (
         <div className="chart-legend" style={{ top: tops.volume + 8 }}>
           <b>VOL</b>
