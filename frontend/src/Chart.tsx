@@ -18,6 +18,7 @@ import { type Market, type Settings, type Bar, number, compact } from "./types";
 
 const red = "#f04445",
   green = "#00a887",
+  lightGreen = "#86d4c4",
   blue = "#557aff",
   orange = "#f3a734",
   pink = "#e67db4";
@@ -301,20 +302,20 @@ export function Chart({
       const baseline = chart.addSeries(LineSeries, {
         color: "#c8d0dc", lineWidth: 1, lineStyle: LineStyle.Dashed,
         priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
-        priceFormat: { type: "custom", formatter: (value: number) => value > 0 ? "值得买入" : "等待", minMove: 1 },
+        priceFormat: { type: "custom", formatter: (value: number) => strategySignalLabel(value > 0 ? 1 : value < 0 ? -1 : 0), minMove: 1 },
       }, strategyPane);
       baseline.setData(bars.map((bar) => ({ time: toTime(bar.time), value: 0 })));
       const signals = chart.addSeries(HistogramSeries, {
         priceLineVisible: false,
         lastValueVisible: false,
-        priceFormat: { type: "custom", formatter: () => "值得买入", minMove: 1 },
+        priceFormat: { type: "custom", formatter: (value: number) => strategySignalLabel(value > 0 ? 1 : -1), minMove: 1 },
       }, strategyPane);
-      signals.setData(bars.map((bar, index) => !strategySignals[index]
+      signals.setData(bars.map((bar, index) => strategySignals[index] === 0
         ? { time: toTime(bar.time) }
         : {
             time: toTime(bar.time),
-            value: 1,
-            color: red,
+            value: strategySignals[index] === 1 ? 1 : -1,
+            color: strategySignals[index] === 1 ? red : strategySignals[index] === -2 ? lightGreen : green,
           }));
       signals.priceScale().applyOptions({ scaleMargins: { top: 0.22, bottom: 0.22 } });
     }
@@ -442,11 +443,11 @@ export function Chart({
       )}
       {data.period === "day" && activeStrategies.includes("UNDERWATER_MACD") && (
         <div className="chart-legend strategy-legend" style={{ top: tops.strategy + 8 }}>
-          <b>水下绿柱转弱 <i>A{strategyParameters.volumePercentile} / B{strategyParameters.lightGreenDays} / C{strategyParameters.difPercentile}</i></b>
-          <span className={`signal-status signal-${strategySignals[currentIndex] ? 1 : 0}`}>
-            {strategySignalLabel(strategySignals[currentIndex] ?? false)}
+          <b>水下绿柱转弱 <i>A{strategyParameters.volumePercentile} / B{strategyParameters.lightGreenDays} / C{strategyParameters.difPercentileEnabled ? strategyParameters.difPercentile : "关"} / D{strategyParameters.stopLossPercent}</i></b>
+          <span className={`signal-status signal-${strategySignals[currentIndex] === 1 ? "buy" : strategySignals[currentIndex] === -2 ? "stop" : strategySignals[currentIndex] === -1 ? "sell" : "wait"}`}>
+            {strategySignalLabel(strategySignals[currentIndex] ?? 0)}
           </span>
-          <i>红柱 = 五项条件全部满足</i>
+          <i>红柱 = 买入，绿柱 = 趋势卖出，浅绿 = 止损卖出</i>
         </div>
       )}
     </div>

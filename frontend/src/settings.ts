@@ -29,11 +29,22 @@ export function initialSettings(): Settings {
     }
     if (s?.strategyParameters?.underwaterMacd) {
       const parameters = s.strategyParameters.underwaterMacd;
+      // C defaults to the enabled 10% low-DIF filter; D defaults to a 5% close-price stop loss.
+      if (parameters.difPercentileEnabled === undefined) {
+        parameters.difPercentileEnabled = DEFAULTS.strategyParameters.underwaterMacd.difPercentileEnabled;
+      }
+      if (parameters.difPercentile === undefined) {
+        parameters.difPercentile = DEFAULTS.strategyParameters.underwaterMacd.difPercentile;
+      }
+      delete parameters.aboveWaterDifPercentileEnabled;
+      delete parameters.aboveWaterDifPercentile;
+      if (parameters.stopLossPercent === undefined) {
+        parameters.stopLossPercent = DEFAULTS.strategyParameters.underwaterMacd.stopLossPercent;
+      }
       // Upgrade the previous untouched defaults while preserving customized values.
       if (
         parameters.volumePercentile === 10 &&
-        parameters.lightGreenDays === 2 &&
-        parameters.difPercentile === 20
+        parameters.lightGreenDays === 2
       ) {
         s.strategyParameters.underwaterMacd = structuredClone(
           DEFAULTS.strategyParameters.underwaterMacd,

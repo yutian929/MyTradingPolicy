@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { Chart } from "./Chart";
 import { Indicators } from "./Indicators";
-import { Strategies } from "./Strategies";
+import { Strategies } from "./StrategySettings";
 import { ChartLayout } from "./ChartLayout";
 import { IndexSelector } from "./IndexSelector";
 import { INDEXES, MARKETS, type Instrument } from "./instruments";
@@ -35,6 +35,7 @@ export function App() {
     period,
     setPeriod,
     activeData,
+    dailyData,
     quote,
     snapshotOnly,
     current,
@@ -435,6 +436,7 @@ export function App() {
       {modal === "strategies" && (
         <Strategies
           settings={settings}
+          market={dailyData}
           onClose={() => setModal(null)}
           onApply={apply}
         />

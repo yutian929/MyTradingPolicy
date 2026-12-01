@@ -154,6 +154,8 @@ export function useMarket(settings: Settings) {
   }, [period, selected.available, selected.market, selected.minutes, selected.symbol]);
   const quote =
     daily?.instrument.symbol === selected.symbol ? daily.quote : undefined;
+  const dailyData =
+    daily?.instrument.symbol === selected.symbol ? daily : null;
   const activeData =
     data?.period === period && data.instrument.symbol === selected.symbol
       ? data
@@ -196,6 +198,7 @@ export function useMarket(settings: Settings) {
     period,
     setPeriod,
     activeData,
+    dailyData,
     quote,
     snapshotOnly,
     current,

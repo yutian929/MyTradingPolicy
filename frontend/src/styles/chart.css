@@ -189,9 +189,17 @@
   color: #7d8796;
   font-weight: 600;
 }
-.signal-status.signal-1 {
+.signal-status.signal-buy {
   color: #d83b3c;
   background: #fff0f0;
+}
+.signal-status.signal-sell {
+  color: #008d72;
+  background: #eaf8f4;
+}
+.signal-status.signal-stop {
+  color: #3c9f8c;
+  background: #effaf7;
 }
 .chart-bottom {
   display: flex;

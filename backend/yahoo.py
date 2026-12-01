@@ -183,20 +183,32 @@ def parse_history(payload: dict, instrument: dict, period: str = "day") -> dict:
 
 def fetch_history(instrument: dict, since: str | None = None) -> dict:
     url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + quote(instrument['yahoo_symbol'], safe='')
-    params = {'range': '10y', 'interval': '1d'}
+    timezone = ZoneInfo(instrument['timezone'])
+    end = datetime.now(timezone)
+    try:
+        start = end.replace(year=end.year - 11)
+    except ValueError:
+        start = end.replace(year=end.year - 11, day=28)
+    # A small buffer covers weekends around the one-year strategy warm-up boundary.
+    start -= timedelta(days=7)
+    params = {
+        'period1': int(start.timestamp()),
+        'period2': int(end.timestamp()) + 86400,
+        'interval': '1d',
+    }
     if since:
         start = datetime.strptime(since[:10], '%Y-%m-%d').replace(
-            tzinfo=ZoneInfo(instrument['timezone'])
+            tzinfo=timezone
         )
         params = {
             'period1': int(start.timestamp()),
-            'period2': int(datetime.now(ZoneInfo(instrument['timezone'])).timestamp()) + 86400,
+            'period2': int(end.timestamp()) + 86400,
             'interval': '1d',
         }
     response = requests.get(url, params=params,
                             headers={'User-Agent': 'MyTradingPolicy/0.1', 'Accept': 'application/json'}, timeout=15)
     response.raise_for_status()
-    return parse_history(response.json(), instrument)
+    return {**parse_history(response.json(), instrument), 'history_window': '11y-warmup'}
 
 
 def fetch_intraday(instrument: dict, period: str, since: str | None = None) -> dict:

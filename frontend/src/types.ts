@@ -5,7 +5,9 @@ export type Indicator = "BOLL" | "EMA" | "VOL" | "MACD" | "BIAS";
 export type UnderwaterMacdParameters = {
   volumePercentile: number;
   lightGreenDays: number;
+  difPercentileEnabled: boolean;
   difPercentile: number;
+  stopLossPercent: number;
 };
 export type Period =
   | "day"
@@ -87,7 +89,9 @@ export const DEFAULTS: Settings = {
     underwaterMacd: {
       volumePercentile: 20,
       lightGreenDays: 1,
-      difPercentile: 25,
+      difPercentileEnabled: true,
+      difPercentile: 10,
+      stopLossPercent: 5,
     },
   },
   bias: [5, 10, 20],
@@ -140,7 +144,9 @@ export function validParameters(s: Settings): boolean {
     s.strategyParameters.underwaterMacd != null &&
     integer(s.strategyParameters.underwaterMacd.volumePercentile, 1, 100) &&
     integer(s.strategyParameters.underwaterMacd.lightGreenDays, 1, 30) &&
+    typeof s.strategyParameters.underwaterMacd.difPercentileEnabled === "boolean" &&
     integer(s.strategyParameters.underwaterMacd.difPercentile, 1, 100) &&
+    integer(s.strategyParameters.underwaterMacd.stopLossPercent, 1, 100) &&
     Array.isArray(s.bias) &&
     (!s.enabled.includes("BIAS") || s.bias.length > 0) &&
     s.bias.every((v) => Number.isSafeInteger(v) && v > 0) &&

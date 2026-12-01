@@ -69,7 +69,13 @@ def load_market(period: str, refresh: bool = False, symbol: str = "sh000001") ->
         age = time.time() - path.stat().st_mtime if cached else float("inf")
         ttl = 300 if period == "day" else 15 if period == "1" else 60
         # Concurrent refreshes share the first completed request.
-        if cached and (
+        needs_history_backfill = bool(
+            cached
+            and period == "day"
+            and instrument.get("yahoo_symbol")
+            and cached.get("history_window") != "11y-warmup"
+        )
+        if cached and not needs_history_backfill and (
             (not refresh and age < ttl) or path.stat().st_mtime >= requested_at
         ):
             return {**cached, "cache_status": "cached", "warning": None}
@@ -84,7 +90,7 @@ def load_market(period: str, refresh: bool = False, symbol: str = "sh000001") ->
             providers = ["ftmarkets", "yahoo"]
         elif instrument.get("yahoo_symbol"):
             providers = ["yahoo"]
-        since = incremental_start(cached, period)
+        since = None if needs_history_backfill else incremental_start(cached, period)
         # If an upstream rejects a range or a cache cannot be merged, rebuild once.
         for request_since in ([since, None] if since else [None]):
             for provider in providers:

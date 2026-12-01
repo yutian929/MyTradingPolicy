@@ -99,6 +99,18 @@ def test_us_incremental_history_uses_timestamp_window(history):
         assert 'range' not in parameters
 
 
+def test_us_full_history_includes_ten_year_window_plus_strategy_warmup(history):
+    instrument = get_instrument('usgspc')
+    with patch('backend.yahoo.requests.get') as get:
+        get.return_value.json.return_value = history
+        data = fetch_history(instrument)
+        parameters = get.call_args.kwargs['params']
+        covered_days = (parameters['period2'] - parameters['period1']) / 86400
+        assert covered_days > 11 * 365
+        assert parameters['interval'] == '1d'
+        assert data['history_window'] == '11y-warmup'
+
+
 def test_us_intraday_keeps_exchange_time_and_merges_live_quote(intraday):
     data = parse_history(intraday, get_instrument('usgspc'), period='5')
     assert [row['time'] for row in data['rows']] == [
