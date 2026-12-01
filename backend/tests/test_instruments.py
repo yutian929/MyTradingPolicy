@@ -1,5 +1,6 @@
 import json
 import subprocess
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -41,7 +42,7 @@ def test_market_selection_routes_symbol_and_rejects_stock_or_fund():
         assert loader.call_count == 1
 
 
-def test_sp_history_is_aggregatable_but_sp_and_csi_minutes_remain_disabled():
+def test_newly_connected_indices_enable_minutes_while_uncovered_indices_stay_disabled():
     with patch('backend.main.load_market', return_value=sample()) as loader:
         client = TestClient(app)
         for period in ['week', 'month', 'quarter', 'year', '1', '5', '60']:
@@ -50,11 +51,12 @@ def test_sp_history_is_aggregatable_but_sp_and_csi_minutes_remain_disabled():
                 assert sp.status_code == 200
             else:
                 assert sp.status_code == 422
-        assert client.get('/api/market/csiH30269?period=1').status_code == 422
-        assert client.get('/api/market/csiH30269?period=5').status_code == 422
-        for symbol in ['bj899050', 'csi931865', 'csiH30199']:
-            assert client.get(f'/api/market/{symbol}?period=5').status_code == 422
-        assert loader.call_count == 4
+        for symbol in ['bj899050', 'csi932000', 'csi931865', 'csiH30199',
+                       'csi930713', 'csiH30269', 'csi930955', 'csi932315']:
+            assert client.get(f'/api/market/{symbol}?period=1').status_code == 200
+        for symbol in ['csi930847', 'csi931155']:
+            assert client.get(f'/api/market/{symbol}?period=1').status_code == 422
+        assert loader.call_count == 12
 
 
 def test_beijing_source_failure_does_not_fall_back_to_shenzhen(tmp_path, monkeypatch):
@@ -145,3 +147,48 @@ def test_eastmoney_minutes_uses_catalog_exchange_without_code_map(symbol, secid)
     assert len(result['rows']) == 1
     assert request.call_count == 1
     assert request.call_args.kwargs['params']['secid'] == secid
+
+
+def test_tencent_minute_kline_is_a_fresh_ohlcv_fallback():
+    payload = {'data': {'sh000985': {
+        'qt': {'sh000985': ['1', '中证全指', '000985']},
+        'm1': [
+            ['202612010930', '5048.29', '5049.10', '5050.00', '5047.80', '1234'],
+            ['202612010931', '5049.10', '5051.20', '5051.50', '5048.90', '1500'],
+        ],
+    }}}
+    with patch('backend.fetch.requests.get') as request:
+        request.return_value.json.return_value = payload
+        result = fetch('tencent', '1', 'sh000985')
+    assert result['provider'] == 'tencent'
+    assert result['rows'][-1]['time'] == '2026-12-01 09:31:00'
+    assert result['rows'][-1]['close'] == 5051.2
+    assert result['rows'][-1]['amount'] is None
+    assert request.call_args.kwargs['params']['param'] == 'sh000985,m1,,640'
+
+
+def test_tencent_beijing_time_sharing_keeps_unknown_ohl_without_fabrication():
+    empty_kline = SimpleNamespace(
+        json=lambda: {'data': {'bj899050': {
+            'qt': {'bj899050': ['62', '北证50', '899050']}, 'm1': [],
+        }}},
+        raise_for_status=lambda: None,
+    )
+    points = SimpleNamespace(
+        json=lambda: {'data': {'bj899050': {
+            'data': {'date': '20261201', 'data': [
+                '0930 881.85 100', '0931 877.84 250',
+            ]},
+            'qt': {'bj899050': ['62', '北证50', '899050']},
+        }}},
+        raise_for_status=lambda: None,
+    )
+    with patch('backend.fetch.requests.get', side_effect=[empty_kline, points]):
+        result = fetch('tencent', '1', 'bj899050')
+    assert result['rows'] == [
+        {'time': '2026-12-01 09:30:00', 'open': None, 'high': None,
+         'low': None, 'close': 881.85, 'volume': 100.0, 'amount': None},
+        {'time': '2026-12-01 09:31:00', 'open': None, 'high': None,
+         'low': None, 'close': 877.84, 'volume': 150.0, 'amount': None},
+    ]
+    assert '开高低留空' in result['coverage_note']

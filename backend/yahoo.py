@@ -134,8 +134,15 @@ def parse_history(payload: dict, instrument: dict, period: str = "day") -> dict:
     meta = result['meta']
     symbol = instrument['yahoo_symbol']
     timezone = instrument['timezone']
-    if (meta.get('symbol'), meta.get('instrumentType'), meta.get('currency')) != (symbol, 'INDEX', 'USD'):
-        raise ValueError('数据源返回的品种不是所请求的美元指数')
+    currency = instrument.get('yahoo_currency') or (
+        'USD' if instrument.get('market') == '美国市场' else 'CNY'
+    )
+    if (meta.get('symbol'), meta.get('instrumentType'), meta.get('currency')) != (
+        symbol,
+        'INDEX',
+        currency,
+    ):
+        raise ValueError('数据源返回的品种、资产类型或币种不匹配')
     if meta.get('exchangeTimezoneName') != timezone:
         raise ValueError('指数行情时区不匹配')
     if period != "day" and meta.get("dataGranularity") != INTRADAY_GRANULARITIES.get(period):
@@ -157,10 +164,13 @@ def parse_history(payload: dict, instrument: dict, period: str = "day") -> dict:
             continue
         volumes = series.get('volume') or []
         bar_time = _bar_time(timestamp, timezone, period)
+        volume = positive(volumes[i]) if i < len(volumes) else None
+        if volume is not None and currency == 'CNY':
+            volume /= 100
         row = {
             'time': bar_time,
             **prices,
-            'volume': positive(volumes[i]) if i < len(volumes) else None,
+            'volume': volume,
             'amount': None,
         }
         previous = rows.get(bar_time)
@@ -175,10 +185,12 @@ def parse_history(payload: dict, instrument: dict, period: str = "day") -> dict:
         rows[bar_time] = row
     if len(rows) < 2:
         raise ValueError('数据源未返回足够的有效历史 K 线')
+    source_market = '美国指数' if currency == 'USD' else '中证指数'
     return {'rows': [rows[key] for key in sorted(rows)], 'provider': 'yahoo',
-            'source': 'Yahoo Finance · 美国指数', 'source_symbol': symbol,
+            'source': f'Yahoo Finance · {source_market}', 'source_symbol': symbol,
             'source_url': instrument['source_url'], 'timezone': timezone,
-            'volume_unit': '股', 'amount_unit': '美元'}
+            'volume_unit': '股' if currency == 'USD' else '手',
+            'amount_unit': '美元' if currency == 'USD' else None}
 
 
 def fetch_history(instrument: dict, since: str | None = None) -> dict:

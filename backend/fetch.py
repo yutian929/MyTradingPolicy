@@ -170,6 +170,173 @@ def fetch_eastmoney_minutes(
     return frame
 
 
+TENCENT_KLINE_URL = "https://ifzq.gtimg.cn/appstock/app/kline/mkline"
+TENCENT_MINUTE_URL = "https://ifzq.gtimg.cn/appstock/app/minute/query"
+TENCENT_HEADERS = {
+    "Referer": "https://gu.qq.com/",
+    "User-Agent": "Mozilla/5.0",
+}
+
+
+def _tencent_point_bucket(day: str, clock: str, width: int) -> str:
+    hour, minute = int(clock[:2]), int(clock[2:])
+    absolute = hour * 60 + minute
+    session_start = 13 * 60 if absolute >= 13 * 60 else 9 * 60 + 30
+    bucket = session_start + max(0, absolute - session_start) // width * width
+    return f"{day} {bucket // 60:02d}:{bucket % 60:02d}:00"
+
+
+def fetch_tencent_time_sharing(instrument: dict, period: str) -> pd.DataFrame:
+    """Use observed Tencent time-sharing points when minute OHLC is unavailable.
+
+    Beijing indices currently expose current-session price points and cumulative
+    volume, but not minute OHLC.  One-minute rows therefore keep O/H/L unknown;
+    wider bars use only the observed point extrema and are labelled accordingly.
+    """
+    symbol = instrument["symbol"]
+    response = requests.get(
+        TENCENT_MINUTE_URL,
+        params={"code": symbol},
+        headers=TENCENT_HEADERS,
+        timeout=15,
+    )
+    response.raise_for_status()
+    node = (response.json().get("data") or {}).get(symbol) or {}
+    series = node.get("data") or {}
+    day = str(series.get("date") or "")
+    records = series.get("data") or []
+    quote = (node.get("qt") or {}).get(symbol) or []
+    if (
+        len(day) != 8
+        or not records
+        or (len(quote) > 2 and quote[2] != instrument["code"])
+    ):
+        raise ValueError("腾讯分时未返回所请求的指数")
+
+    points = []
+    previous_volume = 0.0
+    previous_amount = 0.0
+    for raw in records:
+        fields = str(raw).split()
+        if len(fields) < 3 or len(fields[0]) != 4:
+            continue
+        try:
+            price = float(fields[1])
+            cumulative_volume = float(fields[2])
+            cumulative_amount = float(fields[3]) if len(fields) > 3 else None
+        except ValueError:
+            continue
+        if price <= 0 or cumulative_volume < previous_volume:
+            continue
+        volume = cumulative_volume - previous_volume
+        amount = (
+            cumulative_amount - previous_amount
+            if cumulative_amount is not None and cumulative_amount >= previous_amount
+            else None
+        )
+        previous_volume = cumulative_volume
+        if cumulative_amount is not None:
+            previous_amount = cumulative_amount
+        points.append(
+            {
+                "clock": fields[0],
+                "close": price,
+                "volume": volume,
+                "amount": amount,
+            }
+        )
+    if not points:
+        raise ValueError("腾讯分时未返回有效价格点")
+
+    iso_day = f"{day[:4]}-{day[4:6]}-{day[6:]}"
+    if period == "1":
+        return pd.DataFrame(
+            [
+                {
+                    "date": f"{iso_day} {point['clock'][:2]}:{point['clock'][2:]}:00",
+                    "open": float("nan"),
+                    "high": float("nan"),
+                    "low": float("nan"),
+                    "close": point["close"],
+                    "volume": point["volume"],
+                    "amount": point["amount"],
+                }
+                for point in points
+            ]
+        )
+
+    width = int(period)
+    grouped: dict[str, list[dict]] = {}
+    for point in points:
+        key = _tencent_point_bucket(iso_day, point["clock"], width)
+        grouped.setdefault(key, []).append(point)
+    return pd.DataFrame(
+        [
+            {
+                "date": key,
+                "open": values[0]["close"],
+                "high": max(item["close"] for item in values),
+                "low": min(item["close"] for item in values),
+                "close": values[-1]["close"],
+                "volume": sum(item["volume"] for item in values),
+                "amount": (
+                    sum(item["amount"] for item in values)
+                    if all(item["amount"] is not None for item in values)
+                    else None
+                ),
+            }
+            for key, values in sorted(grouped.items())
+        ]
+    )
+
+
+def fetch_tencent_minutes(
+    instrument: dict, period: str, since: str | None = None
+) -> tuple[pd.DataFrame, str | None]:
+    symbol = instrument["symbol"]
+    if not symbol.startswith(("sh", "sz", "bj")):
+        raise ValueError("该指数暂不支持腾讯分钟行情")
+    response = requests.get(
+        TENCENT_KLINE_URL,
+        params={"param": f"{symbol},m{period},,640"},
+        headers=TENCENT_HEADERS,
+        timeout=15,
+    )
+    response.raise_for_status()
+    node = (response.json().get("data") or {}).get(symbol) or {}
+    quote = (node.get("qt") or {}).get(symbol) or []
+    records = node.get(f"m{period}") or []
+    if len(quote) > 2 and quote[2] != instrument["code"]:
+        raise ValueError("腾讯分钟行情品种不匹配")
+    if records:
+        frame = pd.DataFrame(
+            [
+                item[:6]
+                for item in records
+                if isinstance(item, list) and len(item) >= 6
+            ],
+            columns=["date", "open", "close", "high", "low", "volume"],
+        )
+        frame["amount"] = float("nan")
+        frame["date"] = pd.to_datetime(
+            frame["date"], format="%Y%m%d%H%M", errors="coerce"
+        )
+        coverage_note = None
+    elif symbol.startswith("bj"):
+        frame = fetch_tencent_time_sharing(instrument, period)
+        coverage_note = (
+            "腾讯仅提供北证指数当日分时价格点；1分钟开高低留空，"
+            "更大分钟周期的开高低由已观测价格点聚合。"
+        )
+    else:
+        raise ValueError("腾讯未返回该指数的分钟 K 线")
+    if since:
+        frame = frame.loc[
+            pd.to_datetime(frame["date"], errors="coerce") >= pd.to_datetime(since)
+        ].copy()
+    return frame, coverage_note
+
+
 def fetch(
     provider: str,
     period: str,
@@ -179,13 +346,13 @@ def fetch(
     instrument = get_instrument(symbol)
     if not instrument["available"] or (period != "day" and not instrument["minutes"]):
         raise ValueError("该指数暂不支持所请求的行情频率")
-    if instrument.get("yahoo_symbol"):
-        if provider != "yahoo":
-            raise ValueError("该指数当前仅支持 Yahoo 行情")
+    if provider == "yahoo" and instrument.get("yahoo_symbol"):
         from .yahoo import fetch_history, fetch_intraday
         if period == "day":
             return fetch_history(instrument, since=since)
         return fetch_intraday(instrument, period, since=since)
+    if instrument.get("market") == "美国市场":
+        raise ValueError("美国指数当前仅支持 Yahoo 行情")
     if symbol == "spcllhcp":
         if period != "day":
             raise ValueError("标普指数当前仅支持日线行情")
@@ -204,8 +371,12 @@ def fetch(
         from .csindex import fetch_history
 
         return fetch_history(instrument, since=since)
+    coverage_note = None
     with contextlib.redirect_stdout(sys.stderr):
-        if period != "day" and provider == "sina":
+        if period != "day" and provider == "tencent":
+            frame, coverage_note = fetch_tencent_minutes(instrument, period, since)
+            volume_unit = "手"
+        elif period != "day" and provider == "sina":
             frame = ak.stock_zh_a_minute(symbol=symbol, period=period, adjust="")
             frame = frame.rename(columns={"day": "date"})
             if "amount" not in frame:
@@ -262,27 +433,37 @@ def fetch(
     columns = ["time", "open", "high", "low", "close", "volume", "amount"]
     for col in columns[1:]:
         frame[col] = pd.to_numeric(frame[col], errors="coerce")
-    frame = frame.dropna(subset=["open", "high", "low", "close", "volume"])
-    frame = frame[
+    frame = frame.dropna(subset=["close", "volume"])
+    known_ohlc = frame[["open", "high", "low"]].notna().all(axis=1)
+    valid_ohlc = (
         (frame.low > 0)
-        & (frame.volume >= 0)
         & (frame.high >= frame[["open", "close"]].max(axis=1))
         & (frame.low <= frame[["open", "close"]].min(axis=1))
+    )
+    frame = frame[
+        (frame.close > 0) & (frame.volume >= 0) & (~known_ohlc | valid_ohlc)
     ]
     frame = frame.sort_values("time").drop_duplicates("time", keep="last")
     if frame.empty:
         raise ValueError("数据源未返回有效 K 线")
+    source = (
+        {"eastmoney": "东方财富", "tencent": "腾讯财经"}[provider]
+        if period != "day" and provider in {"eastmoney", "tencent"}
+        else "AKShare · "
+        + {"eastmoney": "东方财富", "tencent": "腾讯财经", "sina": "新浪财经"}[
+            provider
+        ]
+    )
     result = {
         "rows": json.loads(frame[columns].to_json(orient="records")),
         "provider": provider,
-        "source": "AKShare · "
-        + {"eastmoney": "东方财富", "tencent": "腾讯财经", "sina": "新浪财经"}[
-            provider
-        ],
+        "source": source,
         "akshare_version": ak.__version__,
         "volume_unit": "手",
-        "amount_unit": "元",
+        "amount_unit": "元" if frame["amount"].notna().any() else None,
     }
+    if coverage_note:
+        result["coverage_note"] = coverage_note
     return (
         merge_tencent_live_daily(result, instrument)
         if period == "day" and provider == "tencent"

@@ -123,6 +123,22 @@ def test_us_intraday_keeps_exchange_time_and_merges_live_quote(intraday):
     assert current['volume'] == 2000
 
 
+def test_yahoo_csi_intraday_accepts_cny_and_converts_shares_to_lots(intraday):
+    domestic = json.loads(json.dumps(intraday))
+    result = domestic['chart']['result'][0]
+    result['meta'].update({
+        'symbol': '932000.SS',
+        'currency': 'CNY',
+        'exchangeTimezoneName': 'Asia/Shanghai',
+    })
+    result['indicators']['quote'][0]['volume'] = [10000, 20000, 0]
+    data = parse_history(domestic, get_instrument('csi932000'), period='5')
+    assert data['source'] == 'Yahoo Finance · 中证指数'
+    assert data['volume_unit'] == '手'
+    assert data['rows'][0]['volume'] == 100
+    assert data['amount_unit'] is None
+
+
 def test_us_hourly_accepts_yahoo_one_hour_granularity(intraday):
     hourly = json.loads(json.dumps(intraday))
     result = hourly['chart']['result'][0]

@@ -74,10 +74,13 @@
     "currency": "人民币",
     "publisher": "中证指数",
     "available": true,
-    "minutes": false,
+    "minutes": true,
     "unavailable_reason": "",
     "source_url": "",
-    "total_return_code": ""
+    "total_return_code": "",
+    "yahoo_symbol": "932000.SS",
+    "yahoo_currency": "CNY",
+    "timezone": "Asia/Shanghai"
   },
   {
     "symbol": "sh000510",
@@ -170,7 +173,7 @@
     "currency": "人民币",
     "publisher": "北交所 / 中证指数",
     "available": true,
-    "minutes": false,
+    "minutes": true,
     "unavailable_reason": "",
     "source_url": "https://www.bse.cn/",
     "total_return_code": ""
@@ -314,10 +317,13 @@
     "currency": "人民币",
     "publisher": "中证指数",
     "available": true,
-    "minutes": false,
+    "minutes": true,
     "unavailable_reason": "",
     "source_url": "https://oss-ch.csindex.com.cn/static/html/csindex/public/uploads/indices/detail/files/zh_CN/931865factsheet.pdf",
-    "total_return_code": ""
+    "total_return_code": "",
+    "yahoo_symbol": "931865.SS",
+    "yahoo_currency": "CNY",
+    "timezone": "Asia/Shanghai"
   },
   {
     "symbol": "sh000819",
@@ -378,10 +384,13 @@
     "currency": "人民币",
     "publisher": "中证指数",
     "available": true,
-    "minutes": false,
+    "minutes": true,
     "unavailable_reason": "",
     "source_url": "https://oss-ch.csindex.com.cn/static/html/csindex/public/uploads/indices/detail/files/zh_CN/H30199factsheet.pdf",
-    "total_return_code": ""
+    "total_return_code": "",
+    "yahoo_symbol": "H30199.SS",
+    "yahoo_currency": "CNY",
+    "timezone": "Asia/Shanghai"
   },
   {
     "symbol": "csi930713",
@@ -394,10 +403,13 @@
     "currency": "人民币",
     "publisher": "中证指数",
     "available": true,
-    "minutes": false,
+    "minutes": true,
     "unavailable_reason": "",
     "source_url": "",
-    "total_return_code": ""
+    "total_return_code": "",
+    "yahoo_symbol": "930713.SS",
+    "yahoo_currency": "CNY",
+    "timezone": "Asia/Shanghai"
   },
   {
     "symbol": "sz399808",
@@ -522,10 +534,13 @@
     "currency": "人民币",
     "publisher": "中证指数",
     "available": true,
-    "minutes": false,
+    "minutes": true,
     "unavailable_reason": "",
     "source_url": "",
-    "total_return_code": ""
+    "total_return_code": "",
+    "yahoo_symbol": "H30269.SS",
+    "yahoo_currency": "CNY",
+    "timezone": "Asia/Shanghai"
   },
   {
     "symbol": "csi930955",
@@ -538,10 +553,13 @@
     "currency": "人民币",
     "publisher": "中证指数",
     "available": true,
-    "minutes": false,
+    "minutes": true,
     "unavailable_reason": "",
     "source_url": "",
-    "total_return_code": ""
+    "total_return_code": "",
+    "yahoo_symbol": "930955.SS",
+    "yahoo_currency": "CNY",
+    "timezone": "Asia/Shanghai"
   },
   {
     "symbol": "csi932315",
@@ -554,10 +572,13 @@
     "currency": "人民币",
     "publisher": "中证指数",
     "available": true,
-    "minutes": false,
+    "minutes": true,
     "unavailable_reason": "",
     "source_url": "",
-    "total_return_code": ""
+    "total_return_code": "",
+    "yahoo_symbol": "932315.SS",
+    "yahoo_currency": "CNY",
+    "timezone": "Asia/Shanghai"
   },
   {
     "symbol": "csi930847",

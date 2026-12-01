@@ -54,6 +54,19 @@ def merge_rows(cached: dict | None, update: dict, period: str) -> dict:
     return {**update, "rows": merged, "update_mode": "incremental"}
 
 
+def validate_intraday_freshness(update: dict, instrument: dict, period: str) -> None:
+    """Reject syntactically valid but abandoned intraday series."""
+    if period == "day" or not update.get("rows"):
+        return
+    try:
+        latest = datetime.fromisoformat(str(update["rows"][-1]["time"]))
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("分钟行情缺少有效时间") from None
+    timezone = ZoneInfo(instrument.get("timezone", "Asia/Shanghai"))
+    if (datetime.now(timezone).date() - latest.date()).days > 14:
+        raise ValueError("分钟行情已过期")
+
+
 def load_market(period: str, refresh: bool = False, symbol: str = "sh000001") -> dict:
     instrument = get_instrument(symbol)
     if not instrument["available"]:
@@ -72,6 +85,7 @@ def load_market(period: str, refresh: bool = False, symbol: str = "sh000001") ->
         needs_history_backfill = bool(
             cached
             and period == "day"
+            and instrument.get("market") == "美国市场"
             and instrument.get("yahoo_symbol")
             and cached.get("history_window") != "11y-warmup"
         )
@@ -79,17 +93,22 @@ def load_market(period: str, refresh: bool = False, symbol: str = "sh000001") ->
             (not refresh and age < ttl) or path.stat().st_mtime >= requested_at
         ):
             return {**cached, "cache_status": "cached", "warning": None}
-        providers = (
-            ["tencent", "eastmoney", "csindex"]
-            if period == "day"
-            else ["eastmoney", "sina"]
-        )
-        if symbol.startswith(("csi", "bj")):
-            providers = ["csindex", "eastmoney"] if period == "day" else ["eastmoney"]
-        if symbol == "spcllhcp":
-            providers = ["ftmarkets", "yahoo"]
-        elif instrument.get("yahoo_symbol"):
+        if period == "day":
+            providers = ["tencent", "eastmoney", "csindex"]
+            if symbol.startswith(("csi", "bj")):
+                providers = ["csindex", "eastmoney"]
+            if symbol == "spcllhcp":
+                providers = ["ftmarkets", "yahoo"]
+            elif instrument.get("market") == "美国市场":
+                providers = ["yahoo"]
+        elif instrument.get("market") == "美国市场":
             providers = ["yahoo"]
+        elif symbol.startswith(("sh", "sz", "bj")):
+            providers = ["tencent", "eastmoney", "sina"]
+        elif instrument.get("yahoo_symbol"):
+            providers = ["yahoo", "eastmoney"]
+        else:
+            providers = ["eastmoney"]
         since = None if needs_history_backfill else incremental_start(cached, period)
         # If an upstream rejects a range or a cache cannot be merged, rebuild once.
         for request_since in ([since, None] if since else [None]):
@@ -114,6 +133,7 @@ def load_market(period: str, refresh: bool = False, symbol: str = "sh000001") ->
                         check=True,
                     )
                     update = json.loads(result.stdout)
+                    validate_intraday_freshness(update, instrument, period)
                     # Never replace a usable historical series with a
                     # snapshot-only fallback during a transient outage.
                     if cached and cached.get("rows") and not update.get("rows"):

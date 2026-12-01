@@ -178,6 +178,61 @@ def test_domestic_daily_refresh_prefers_enriched_tencent_before_fallbacks(
     assert worker.call_args.args[0][3:6] == ['tencent', 'day', 'sh000001']
 
 
+def test_domestic_minutes_prefer_tencent_and_csi_minutes_use_yahoo(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(market_module, 'CACHE', tmp_path)
+    minute = {
+        **sample(),
+        'rows': [
+            {**sample()['rows'][0], 'time': f'{market_module.now()[:10]} 09:30:00'},
+            {**sample()['rows'][1], 'time': f'{market_module.now()[:10]} 09:31:00'},
+        ],
+    }
+    with patch.object(
+        market_module.subprocess,
+        'run',
+        return_value=SimpleNamespace(stdout=json.dumps(minute)),
+    ) as worker:
+        market_module.load_market('1', refresh=True, symbol='sh000985')
+        assert worker.call_args.args[0][3:6] == ['tencent', '1', 'sh000985']
+    with patch.object(
+        market_module.subprocess,
+        'run',
+        return_value=SimpleNamespace(stdout=json.dumps(minute)),
+    ) as worker:
+        market_module.load_market('1', refresh=True, symbol='csi932000')
+        assert worker.call_args.args[0][3:6] == ['yahoo', '1', 'csi932000']
+
+
+def test_stale_intraday_provider_is_rejected_before_fallback(tmp_path, monkeypatch):
+    monkeypatch.setattr(market_module, 'CACHE', tmp_path)
+    stale = {
+        **sample(),
+        'rows': [{**sample()['rows'][0], 'time': '2021-02-04 15:00:00'}],
+    }
+    fresh = {
+        **sample(),
+        'rows': [
+            {**sample()['rows'][0], 'time': f'{market_module.now()[:10]} 09:30:00'},
+            {**sample()['rows'][1], 'time': f'{market_module.now()[:10]} 09:31:00'},
+        ],
+    }
+    with patch.object(
+        market_module.subprocess,
+        'run',
+        side_effect=[
+            SimpleNamespace(stdout=json.dumps(stale)),
+            SimpleNamespace(stdout=json.dumps(fresh)),
+        ],
+    ) as worker:
+        result = market_module.load_market('1', refresh=True, symbol='sh000918')
+    assert worker.call_count == 2
+    assert worker.call_args_list[0].args[0][3] == 'tencent'
+    assert worker.call_args_list[1].args[0][3] == 'eastmoney'
+    assert result['rows'][-1]['time'].endswith('09:31:00')
+
+
 def test_one_minute_incremental_cache_keeps_latest_session_only():
     cached = {'rows': [
         {'time': '2025-02-24 15:00:00', 'close': 100},
