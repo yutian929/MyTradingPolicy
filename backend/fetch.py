@@ -1,10 +1,11 @@
 """Isolated AKShare worker: parent bounds provider execution with a timeout."""
 
 import contextlib
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 import math
 import sys
+from zoneinfo import ZoneInfo
 import pandas as pd
 import akshare as ak
 import requests
@@ -91,6 +92,104 @@ def merge_tencent_live_daily(result: dict, instrument: dict) -> dict:
         "rows": rows,
         "live_daily_provider": "tencent_quote",
         "live_daily_time": fields[30],
+    }
+
+
+def merge_intraday_live_daily(
+    history: dict,
+    intraday: dict,
+    instrument: dict,
+    *,
+    today: str | None = None,
+) -> dict:
+    """Append a provisional daily candle built from the latest intraday session.
+
+    Official CSI history deliberately contains finalized sessions only. Some
+    CSI and Beijing indices nevertheless have current-session minute data from
+    another provider. Keep the official history intact and append one observed
+    daily candle so daily indicators and market-wide scans see the same session
+    that is already visible in the time-sharing chart.
+    """
+    history_rows = list(history.get("rows") or [])
+    intraday_rows = list(intraday.get("rows") or [])
+    if not history_rows or not intraday_rows:
+        return history
+
+    last_history_day = str(history_rows[-1].get("time", ""))[:10]
+    latest_intraday_day = str(intraday_rows[-1].get("time", ""))[:10]
+    try:
+        history_day = datetime.strptime(last_history_day, "%Y-%m-%d").date()
+        session_day = datetime.strptime(latest_intraday_day, "%Y-%m-%d").date()
+        timezone = ZoneInfo(instrument.get("timezone") or "Asia/Shanghai")
+        current_day = (
+            datetime.strptime(today, "%Y-%m-%d").date()
+            if today
+            else datetime.now(timezone).date()
+        )
+    except (TypeError, ValueError):
+        return history
+    if (
+        session_day <= history_day
+        or session_day > current_day
+        or session_day < current_day - timedelta(days=14)
+    ):
+        return history
+
+    session_rows = [
+        row
+        for row in intraday_rows
+        if str(row.get("time", ""))[:10] == latest_intraday_day
+    ]
+    observed = []
+    for row in session_rows:
+        try:
+            close = float(row["close"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not math.isfinite(close) or close <= 0:
+            continue
+        values = {}
+        for key in ("open", "high", "low"):
+            try:
+                value = float(row.get(key))
+            except (TypeError, ValueError):
+                value = close
+            values[key] = value if math.isfinite(value) and value > 0 else close
+        if values["high"] < max(values["open"], close) or values["low"] > min(
+            values["open"], close
+        ):
+            continue
+        observed.append({**row, **values, "close": close})
+    if not observed:
+        return history
+
+    def total(key: str) -> float | None:
+        values = []
+        for row in observed:
+            try:
+                value = float(row.get(key))
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(value) and value >= 0:
+                values.append(value)
+        return sum(values) if values else None
+
+    live = {
+        "time": latest_intraday_day,
+        "open": observed[0]["open"],
+        "high": max(row["high"] for row in observed),
+        "low": min(row["low"] for row in observed),
+        "close": observed[-1]["close"],
+        "volume": total("volume"),
+        "amount": total("amount"),
+    }
+    return {
+        **history,
+        "rows": [*history_rows, live],
+        "live_daily_provider": intraday.get("provider"),
+        "live_daily_source": intraday.get("source"),
+        "live_daily_time": str(observed[-1].get("time", "")),
+        "live_daily_provisional": True,
     }
 
 
@@ -370,7 +469,17 @@ def fetch(
             raise ValueError("中证官网当前仅用于日线行情")
         from .csindex import fetch_history
 
-        return fetch_history(instrument, since=since)
+        history = fetch_history(instrument, since=since)
+        if not instrument.get("minutes"):
+            return history
+        live_provider = "yahoo" if instrument.get("yahoo_symbol") else "tencent"
+        try:
+            intraday = fetch(live_provider, "1", symbol)
+        except (ValueError, requests.RequestException):
+            # A live-session supplement must never hide finalized official
+            # history when the secondary minute provider is temporarily down.
+            return history
+        return merge_intraday_live_daily(history, intraday, instrument)
     coverage_note = None
     with contextlib.redirect_stdout(sys.stderr):
         if period != "day" and provider == "tencent":
