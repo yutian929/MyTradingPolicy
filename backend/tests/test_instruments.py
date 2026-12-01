@@ -104,7 +104,9 @@ def test_worker_receives_selected_index_code():
     with patch('backend.fetch.api', return_value=lambda **kwargs: frame) as resolver:
         fetch('eastmoney', 'day', 'csiH30269')
         resolver.assert_called_once_with('index_zh_daily_em', 'stock_zh_index_daily_em')
-    with patch('backend.fetch.api') as resolver:
+    with patch('backend.fetch.api') as resolver, patch(
+        'backend.fetch.merge_tencent_live_daily', side_effect=lambda result, _: result
+    ):
         resolver.return_value.return_value = frame
         fetch('tencent', 'day', 'sz399986')
         parameters = resolver.return_value.call_args.kwargs

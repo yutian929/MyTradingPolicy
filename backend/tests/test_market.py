@@ -150,6 +150,34 @@ def test_expired_cache_fetches_overlap_and_merges_by_timestamp(tmp_path, monkeyp
     assert json.loads(path.read_text())['rows'] == result['rows']
 
 
+def test_domestic_daily_refresh_prefers_enriched_tencent_before_fallbacks(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(market_module, 'CACHE', tmp_path)
+    update = {
+        **sample(),
+        'provider': 'tencent',
+        'rows': [
+            *sample()['rows'],
+            {
+                'time': '2025-02-26', 'open': 140, 'high': 143, 'low': 139,
+                'close': 142, 'volume': 120, 'amount': 12000,
+            },
+        ],
+    }
+    with patch.object(
+        market_module.subprocess,
+        'run',
+        return_value=SimpleNamespace(stdout=json.dumps(update)),
+    ) as worker:
+        result = market_module.load_market('day', refresh=True, symbol='sh000001')
+
+    assert result['provider'] == 'tencent'
+    assert result['rows'][-1]['time'] == '2025-02-26'
+    assert worker.call_count == 1
+    assert worker.call_args.args[0][3:6] == ['tencent', 'day', 'sh000001']
+
+
 def test_one_minute_incremental_cache_keeps_latest_session_only():
     cached = {'rows': [
         {'time': '2025-02-24 15:00:00', 'close': 100},
@@ -193,7 +221,9 @@ def test_incremental_failure_rebuilds_full_cache_once(tmp_path, monkeypatch):
 def test_legacy_tencent_amount_is_volume_not_turnover():
     frame=prices([100,110]).rename(columns={'time':'date'}).drop(columns='volume')
     frame['amount']=[12345,67890]
-    with patch('backend.fetch.api',return_value=lambda **kwargs:frame):
+    with patch('backend.fetch.api',return_value=lambda **kwargs:frame), patch(
+        'backend.fetch.merge_tencent_live_daily', side_effect=lambda result, _: result
+    ):
         result=fetch('tencent','day')
     assert result['rows'][0]['volume']==12345
     assert result['rows'][0]['amount'] is None
@@ -202,10 +232,51 @@ def test_legacy_tencent_amount_is_volume_not_turnover():
 def test_new_tencent_share_volume_converts_to_lots():
     frame=prices([100]).rename(columns={'time':'date'})
     frame['volume']=10000;frame['amount']=900000
-    with patch('backend.fetch.api',return_value=lambda **kwargs:frame):
+    with patch('backend.fetch.api',return_value=lambda **kwargs:frame), patch(
+        'backend.fetch.merge_tencent_live_daily', side_effect=lambda result, _: result
+    ):
         result=fetch('tencent','day')
     assert result['rows'][0]['volume']==100
     assert result['rows'][0]['amount']==900000
+
+
+def test_tencent_daily_history_adds_valid_live_current_candle():
+    frame=prices([100,110]).rename(columns={'time':'date'})
+    fields=['']*36
+    fields[2]='000001'; fields[3]='112'; fields[4]='110'; fields[5]='111'
+    fields[30]='20250226113000'; fields[33]='113'; fields[34]='109'
+    fields[35]='112/123456/987654321'
+    quote=SimpleNamespace(
+        content=('v_sh000001="'+'~'.join(fields)+'";').encode('gbk'),
+        raise_for_status=lambda: None,
+    )
+    with patch('backend.fetch.api',return_value=lambda **kwargs:frame), patch(
+        'backend.fetch.requests.get', return_value=quote
+    ):
+        result=fetch('tencent','day')
+    assert result['rows'][-1] == {
+        'time':'2025-02-26', 'open':111, 'high':113, 'low':109,
+        'close':112, 'volume':123456, 'amount':987654321,
+    }
+    assert result['live_daily_provider']=='tencent_quote'
+
+
+def test_tencent_live_quote_does_not_fabricate_holiday_candle():
+    frame=prices([100,110]).rename(columns={'time':'date'})
+    fields=['']*36
+    fields[2]='000001'; fields[3]='110'; fields[4]='100'; fields[5]='101'
+    fields[30]='20250226113000'; fields[33]='112'; fields[34]='99'
+    fields[35]='110/123456/987654321'
+    quote=SimpleNamespace(
+        content=('v_sh000001="'+'~'.join(fields)+'";').encode('gbk'),
+        raise_for_status=lambda: None,
+    )
+    with patch('backend.fetch.api',return_value=lambda **kwargs:frame), patch(
+        'backend.fetch.requests.get', return_value=quote
+    ):
+        result=fetch('tencent','day')
+    assert result['rows'][-1]['time']!='2025-02-26'
+    assert 'live_daily_provider' not in result
 
 
 def test_sina_minutes_numeric_strings_and_share_conversion():

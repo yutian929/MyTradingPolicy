@@ -443,7 +443,7 @@ export function Chart({
       )}
       {data.period === "day" && activeStrategies.includes("UNDERWATER_MACD") && (
         <div className="chart-legend strategy-legend" style={{ top: tops.strategy + 8 }}>
-          <b>水下绿柱转弱 <i>A{strategyParameters.volumePercentile} / B{strategyParameters.lightGreenDays} / C{strategyParameters.difPercentileEnabled ? strategyParameters.difPercentile : "关"} / D{strategyParameters.stopLossPercent}</i></b>
+          <b>水下动能衰减 <i>A{strategyParameters.volumePercentile} / B{strategyParameters.lightGreenDays} / C{strategyParameters.difPercentileEnabled ? strategyParameters.difPercentile : "关"} / D{strategyParameters.stopLossPercent}</i></b>
           <span className={`signal-status signal-${strategySignals[currentIndex] === 1 ? "buy" : strategySignals[currentIndex] === -2 ? "stop" : strategySignals[currentIndex] === -1 ? "sell" : "wait"}`}>
             {strategySignalLabel(strategySignals[currentIndex] ?? 0)}
           </span>

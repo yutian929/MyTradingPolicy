@@ -88,7 +88,7 @@ export function Strategies({
             onClick={() => toggle("UNDERWATER_MACD")}
           >
             <span className="indicator-symbol strategy-symbol">MACD</span>
-            <span className="indicator-name">水下绿柱转弱<small>仅日 K · 收盘执行</small></span>
+            <span className="indicator-name">水下动能衰减<small>Subzero Momentum Deceleration · 收盘执行</small></span>
             <span className="checkbox">{enabled && <Check size={14} />}</span>
           </button>
 

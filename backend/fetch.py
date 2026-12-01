@@ -3,6 +3,7 @@
 import contextlib
 from datetime import datetime
 import json
+import math
 import sys
 import pandas as pd
 import akshare as ak
@@ -12,6 +13,85 @@ from .instruments import get_instrument
 
 def api(current: str, legacy: str):
     return getattr(ak, current, None) or getattr(ak, legacy)
+
+
+def merge_tencent_live_daily(result: dict, instrument: dict) -> dict:
+    """Append Tencent's live quote when its history ends at yesterday's close.
+
+    Tencent's historical daily endpoint is stable but commonly omits the
+    still-forming candle. Its quote endpoint carries the current session OHLCV.
+    Matching the quote's previous close to the last historical close prevents
+    a stale weekend or holiday quote from being assigned to the current date.
+    """
+    symbol = instrument["symbol"]
+    if not symbol.startswith(("sh", "sz")):
+        return result
+    try:
+        response = requests.get(
+            f"https://qt.gtimg.cn/q={symbol}",
+            headers={"Referer": "https://finance.qq.com/", "User-Agent": "Mozilla/5.0"},
+            timeout=10,
+        )
+        response.raise_for_status()
+        text = response.content.decode("gbk")
+        fields = text.split('="', 1)[1].rsplit('"', 1)[0].split("~")
+        if len(fields) < 36 or fields[2] != instrument["code"]:
+            return result
+        time = datetime.strptime(fields[30], "%Y%m%d%H%M%S").strftime("%Y-%m-%d")
+        close, previous, open_, high, low = (
+            float(fields[index]) for index in (3, 4, 5, 33, 34)
+        )
+        quote_close, volume, amount = (
+            float(value) for value in fields[35].split("/")
+        )
+        if not all(
+            math.isfinite(value)
+            for value in (close, previous, open_, high, low, volume, amount)
+        ):
+            return result
+        if (
+            close <= 0
+            or quote_close != close
+            or volume < 0
+            or amount < 0
+            or high < max(open_, close)
+            or low <= 0
+            or low > min(open_, close)
+        ):
+            return result
+    except (IndexError, UnicodeError, ValueError, requests.RequestException):
+        return result
+
+    rows = list(result.get("rows") or [])
+    if not rows:
+        return result
+    last = rows[-1]
+    last_time = str(last.get("time", ""))[:10]
+    try:
+        last_close = float(last["close"])
+    except (KeyError, TypeError, ValueError):
+        return result
+    live = {
+        "time": time,
+        "open": open_,
+        "high": high,
+        "low": low,
+        "close": close,
+        "volume": volume,
+        "amount": amount,
+    }
+    if last_time == time:
+        rows[-1] = live
+    elif last_time < time and math.isclose(last_close, previous, abs_tol=0.011):
+        rows.append(live)
+    else:
+        return result
+    return {
+        **result,
+        "rows": rows,
+        "live_daily_provider": "tencent_quote",
+        "live_daily_time": fields[30],
+    }
 
 
 def fetch_eastmoney_minutes(
@@ -192,7 +272,7 @@ def fetch(
     frame = frame.sort_values("time").drop_duplicates("time", keep="last")
     if frame.empty:
         raise ValueError("数据源未返回有效 K 线")
-    return {
+    result = {
         "rows": json.loads(frame[columns].to_json(orient="records")),
         "provider": provider,
         "source": "AKShare · "
@@ -203,6 +283,11 @@ def fetch(
         "volume_unit": "手",
         "amount_unit": "元",
     }
+    return (
+        merge_tencent_live_daily(result, instrument)
+        if period == "day" and provider == "tencent"
+        else result
+    )
 
 
 if __name__ == "__main__":
