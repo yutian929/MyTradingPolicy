@@ -14,11 +14,13 @@ import {
   RotateCcw,
   CandlestickChart,
   Route,
+  ScanSearch,
   Layers3,
 } from "lucide-react";
 import { Chart } from "./Chart";
 import { Indicators } from "./Indicators";
 import { Strategies } from "./StrategySettings";
+import { StrategyScanner } from "./StrategyScanner";
 import { ChartLayout } from "./ChartLayout";
 import { IndexSelector } from "./IndexSelector";
 import { INDEXES, MARKETS, type Instrument } from "./instruments";
@@ -46,7 +48,7 @@ export function App() {
     setError,
     refresh,
   } = useMarket(settings);
-  const [modal, setModal] = useState<"indicators" | "strategies" | "layout" | null>(null);
+  const [modal, setModal] = useState<"indicators" | "strategies" | "scanner" | "layout" | null>(null);
   const [reset, setReset] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const workspace = useRef<HTMLElement>(null);
@@ -120,6 +122,14 @@ export function App() {
             onSelect={selectIndex}
           />
         </div>
+        <button
+          className="header-scan-button"
+          title="扫描全部指数的最新日 K 策略信号"
+          onClick={() => setModal("scanner")}
+        >
+          <ScanSearch size={15} />
+          全市场扫描
+        </button>
       </header>
       <main>
         <section className="market-workspace" ref={workspace}>
@@ -439,6 +449,12 @@ export function App() {
           market={dailyData}
           onClose={() => setModal(null)}
           onApply={apply}
+        />
+      )}
+      {modal === "scanner" && (
+        <StrategyScanner
+          settings={settings}
+          onClose={() => setModal(null)}
         />
       )}
       {modal === "layout" && (
