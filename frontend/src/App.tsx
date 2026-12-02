@@ -1,4 +1,5 @@
 import { useMarket } from "./useMarket";
+import { useDividends } from "./useDividends";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Activity,
@@ -46,8 +47,14 @@ export function App() {
     loading,
     error,
     setError,
-    refresh,
+    refresh: refreshMarket,
   } = useMarket(settings);
+  const [dividendRevision, setDividendRevision] = useState(0);
+  const { dividends, dividendLoading } = useDividends(selected.symbol, settings.enabled.includes("DY"), dividendRevision);
+  const refresh = () => {
+    refreshMarket();
+    setDividendRevision((value) => value + 1);
+  };
   const [modal, setModal] = useState<"indicators" | "strategies" | "scanner" | "layout" | null>(null);
   const [reset, setReset] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
@@ -327,6 +334,8 @@ export function App() {
             ) : activeData ? (
               <Chart
                 data={activeData}
+                dividends={dividends}
+                dividendLoading={dividendLoading}
                 settings={{
                   ...settings,
                   boll: activeData.parameters.boll as Settings["boll"],

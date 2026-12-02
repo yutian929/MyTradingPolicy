@@ -1,7 +1,24 @@
-export type SubIndicator = "VOL" | "MACD" | "BIAS";
+export type SubIndicator = "VOL" | "MACD" | "BIAS" | "DY";
 export type Strategy = "UNDERWATER_MACD";
 export type PaneKey = SubIndicator | Strategy;
-export type Indicator = "BOLL" | "EMA" | "VOL" | "MACD" | "BIAS";
+export type Indicator = "BOLL" | "EMA" | SubIndicator;
+export type DividendSource = "auto" | "csindex" | "jiucaishuo" | "ftse" | "disclosure" | "ft_derived" | "fred_derived";
+export type DividendPoint = { time: string; value: number | null; approximate?: boolean; published_at?: string };
+export type Dividends = {
+  symbol: string;
+  status: "available" | "stale" | "unavailable" | "error";
+  rows: DividendPoint[];
+  source: string | null;
+  source_url: string | null;
+  methodology: string | null;
+  fetched_at: string | null;
+  as_of: string | null;
+  note: string;
+  provider?: DividendSource;
+  frequency?: "daily" | "monthly" | "disclosure";
+  options?: { id: DividendSource; label: string }[];
+  delayed?: boolean;
+};
 export type UnderwaterMacdParameters = {
   volumePercentile: number;
   lightGreenDays: number;
@@ -82,9 +99,9 @@ export type Market = {
   parameters: { boll: number[]; ema: number[]; macd: number[] };
 };
 export const DEFAULTS: Settings = {
-  enabled: ["BOLL", "EMA", "VOL", "MACD"],
+  enabled: ["BOLL", "EMA", "VOL", "MACD", "DY"],
   strategies: [],
-  paneOrder: ["VOL", "MACD", "BIAS", "UNDERWATER_MACD"],
+  paneOrder: ["VOL", "MACD", "BIAS", "UNDERWATER_MACD", "DY"],
   strategyParameters: {
     underwaterMacd: {
       volumePercentile: 20,
@@ -134,9 +151,9 @@ export function validParameters(s: Settings): boolean {
     Number.isInteger(v) && v >= min && v <= max;
   return (
     Array.isArray(s.paneOrder) &&
-    s.paneOrder.length === 4 &&
-    new Set(s.paneOrder).size === 4 &&
-    s.paneOrder.every((key) => ["VOL", "MACD", "BIAS", "UNDERWATER_MACD"].includes(key)) &&
+    s.paneOrder.length === DEFAULTS.paneOrder.length &&
+    new Set(s.paneOrder).size === DEFAULTS.paneOrder.length &&
+    s.paneOrder.every((key) => DEFAULTS.paneOrder.includes(key)) &&
     Array.isArray(s.strategies) &&
     s.strategies.every((key) => key === "UNDERWATER_MACD") &&
     new Set(s.strategies).size === s.strategies.length &&

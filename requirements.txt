@@ -32,6 +32,7 @@ py-mini-racer==0.6.0
 pycparser==3.11
 pydantic==2.14.4
 pydantic_core==2.50.5
+pypdf==6.21.4
 Pygments==2.21.0
 pytest==9.2.0
 python-dateutil==3.0.0

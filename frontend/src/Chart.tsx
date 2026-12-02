@@ -1,4 +1,5 @@
 import { historyStart } from "./historyWindow";
+import { alignDividends } from "./dividends";
 import { calculateBias, BIAS_COLORS, periodLabel } from "./bias";
 import { calculateUnderwaterMacdStrategy, strategySignalLabel } from "./strategies";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -14,7 +15,7 @@ import {
   type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { type Market, type Settings, type Bar, number, compact } from "./types";
+import { type Market, type Settings, type Bar, type Dividends, number, compact } from "./types";
 
 const red = "#f04445",
   green = "#00a887",
@@ -45,11 +46,15 @@ export function Chart({
   settings,
   reset,
   onHover,
+  dividends,
+  dividendLoading,
 }: {
   data: Market;
   settings: Settings;
   reset: number;
   onHover: (bar: Bar | null) => void;
+  dividends: Dividends | null;
+  dividendLoading: boolean;
 }) {
   const start = useMemo(() => historyStart(sourceData.bars, 10), [sourceData]);
   const data = useMemo(() => ({ ...sourceData, bars: sourceData.bars.slice(start) }), [sourceData, start]);
@@ -57,7 +62,11 @@ export function Chart({
   const paneHeights = useRef<Record<string, number>>({});
   const chartRef = useRef<IChartApi | null>(null);
   const [current, setCurrent] = useState<Bar>(data.bars.at(-1)!);
-  const [tops, setTops] = useState({ volume: 0, macd: 0, bias: 0, strategy: 0 });
+  const [tops, setTops] = useState({ volume: 0, macd: 0, bias: 0, strategy: 0, dy: 0 });
+  const dividendPoints = useMemo(() => alignDividends(data.bars, dividends?.rows ?? [], data.period, dividends?.frequency), [data, dividends]);
+  const currentDividend = dividendPoints[data.bars.findIndex((bar) => bar.time === current.time)];
+  // Loading a fundamental series must not reset the user's current zoom.
+  const retainedRange = useRef<{ data: Market; range: { from: number; to: number } | null } | null>(null);
   const hoverRef = useRef(onHover);
   hoverRef.current = onHover;
   const biasKey = settings.bias.join(",");
@@ -76,16 +85,18 @@ export function Chart({
   const activeStrategies = settings.strategies;
   const isIntraday = data.period === "1";
   const closeOnly = data.meta.data_kind === "close_only";
+  const showDividends = active.includes("DY") && !/^\d/.test(data.period);
   const showVolume = active.includes("VOL") && data.bars.some((bar) => bar.volume != null);
   const orderKey = settings.paneOrder.join(",");
   const strategyKey = `${activeStrategies.join(",")}:${strategyParametersKey}`;
   const visiblePanes = settings.paneOrder.filter((key) => {
+    if (key === "DY") return showDividends;
     if (key === "VOL") return showVolume;
     if (key === "UNDERWATER_MACD") return data.period === "day" && activeStrategies.includes(key);
     return !isIntraday && active.includes(key);
   });
   const paneNames = ["price", ...visiblePanes.map((key) => key === "VOL" ? "volume" : key.toLowerCase())];
-  const defaultHeights: Record<string, number> = { price: 440, volume: 160, macd: 200, bias: 200, underwater_macd: 170 };
+  const defaultHeights: Record<string, number> = { price: 440, volume: 160, macd: 200, bias: 200, underwater_macd: 170, dy: 200 };
   const chartHeight = paneNames.reduce((sum, name) => sum + defaultHeights[name], 32);
   useEffect(() => {
     if (!host.current) return;
@@ -217,8 +228,33 @@ export function Chart({
       macdPane = -1,
       biasPane = -1,
       strategyPane = -1,
+      dividendPane = -1,
       next = 1;
     for (const paneKey of visiblePanes) {
+    if (paneKey === "DY") {
+      dividendPane = next++;
+      // Separate segments prevent the chart library from connecting across gaps.
+      const segments: { time: Time; value: number }[][] = [[]];
+      bars.forEach((bar, index) => {
+        const point = dividendPoints[index];
+        if (point) segments.at(-1)!.push({ time: toTime(bar.time), value: point.value! });
+        else if (segments.at(-1)!.length) segments.push([]);
+      });
+      const populated = segments.filter((segment) => segment.length > 0);
+      for (const segment of populated.length ? populated : [[]]) {
+        const series = chart.addSeries(LineSeries, {
+          color: blue, lineWidth: 1,
+          // Only isolated observations need a dot; daily history is a plain line.
+          pointMarkersVisible: segment.length === 1 || dividends?.frequency !== "daily",
+          pointMarkersRadius: 2,
+          lineVisible: dividends?.frequency === "daily",
+          priceLineVisible: false, lastValueVisible: false,
+          priceFormat: { type: "custom", formatter: (value: number) => `${value.toFixed(2)}%`, minMove: 0.01 },
+        }, dividendPane);
+        series.setData(segment.length ? segment : bars.map((bar) => ({ time: toTime(bar.time) })));
+        series.priceScale().applyOptions({ scaleMargins: { top: 0.22, bottom: 0.08 } });
+      }
+    }
     if (paneKey === "VOL") {
       volumePane = next++;
       const vol = chart.addSeries(
@@ -335,6 +371,7 @@ export function Chart({
       if (!host.current) return;
       const origin = host.current.getBoundingClientRect().top;
       setTops({
+        dy: dividendPane >= 0 ? (panes[dividendPane].getHTMLElement()?.getBoundingClientRect().top ?? origin) - origin : 0,
         bias: biasPane >= 0 ? (panes[biasPane].getHTMLElement()?.getBoundingClientRect().top ?? origin) - origin : 0,
         strategy: strategyPane >= 0 ? (panes[strategyPane].getHTMLElement()?.getBoundingClientRect().top ?? origin) - origin : 0,
         volume:
@@ -364,8 +401,9 @@ export function Chart({
     window.addEventListener("pointerup", finishResize);
     window.addEventListener("touchend", finishResize);
     positionLegends();
-    chart.timeScale().setVisibleLogicalRange(defaultRange(data));
+    chart.timeScale().setVisibleLogicalRange(retainedRange.current?.data === data && retainedRange.current.range ? retainedRange.current.range : defaultRange(data));
     return () => {
+      retainedRange.current = { data, range: chart.timeScale().getVisibleLogicalRange() };
       panes.forEach((pane, index) => {
         paneHeights.current[paneNames[index]] = pane.getHeight();
       });
@@ -377,7 +415,7 @@ export function Chart({
       chart.remove();
       chartRef.current = null;
     };
-  }, [data, active.join(","), biasKey, orderKey, strategyKey]);
+  }, [data, active.join(","), biasKey, orderKey, strategyKey, dividendPoints]);
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
@@ -386,6 +424,19 @@ export function Chart({
   return (
     <div className="chart-wrap" style={{ height: chartHeight }}>
       <div ref={host} className="chart-canvas" data-testid="market-chart" />
+      {showDividends && (
+        <div className="chart-legend" style={{ top: tops.dy + 8 }} data-testid="dividend-legend">
+          <b>DY {dividends?.provider?.endsWith("_derived") && <i>(推算)</i>}</b>
+          <span style={{ color: blue }}>
+            {currentDividend ? `${currentDividend.approximate ? "约" : ""}${number(currentDividend.value)}%` : "—"}
+          </span>
+          <i>{dividends?.provider?.endsWith("_derived") ? "分红收益率" : "股息率"}</i>
+          {dividendLoading ? <i>加载中</i>
+            : dividends?.status === "stale" ? <i>缓存</i>
+            : dividends?.delayed ? <i>历史</i>
+            : dividends?.status === "error" || dividends?.status === "unavailable" ? <i>暂无数据</i> : null}
+        </div>
+      )}
       <div className="chart-legend price-legend">
         {!isIntraday && active.includes("BOLL") && (
           <div>

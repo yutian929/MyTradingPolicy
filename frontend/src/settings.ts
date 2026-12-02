@@ -9,6 +9,9 @@ export function initialSettings(): Settings {
     if (s && Array.isArray(s.ema) && s.ema.length === 3) {
       s.ema = [...s.ema, 50, 200];
     }
+    if (s && (!Array.isArray(s.paneOrder) || !s.paneOrder.includes("DY")) && Array.isArray(s.enabled) && !s.enabled.includes("DY")) {
+      s.enabled.push("DY");
+    }
     if (s && s.paneOrder === undefined) s.paneOrder = [...DEFAULTS.paneOrder];
     if (s && Array.isArray(s.paneOrder)) {
       s.paneOrder = s.paneOrder.map((key: string) =>
@@ -17,6 +20,7 @@ export function initialSettings(): Settings {
       if (!s.paneOrder.includes("UNDERWATER_MACD")) {
         s.paneOrder.push("UNDERWATER_MACD");
       }
+      if (!s.paneOrder.includes("DY")) s.paneOrder.push("DY");
     }
     if (s && s.strategies === undefined) s.strategies = [];
     if (s && Array.isArray(s.strategies)) {

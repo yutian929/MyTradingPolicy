@@ -16,6 +16,7 @@ const definitions: {
   fields: string[];
   group: "boll" | "ema" | "macd" | null;
 }[] = [
+  { key: "DY", name: "股息率", place: "副图 · 日K及以上", description: "显示指数股息率的历史变化。推算值标注“推算”，缺失日期留空。", fields: [], group: null },
   { key: "BIAS", name: "均线偏离率", place: "副图", description: "收盘价相对简单移动均线的偏离百分比，0% 表示价格等于均线。", fields: [], group: null },
   {
     key: "BOLL",

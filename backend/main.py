@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from .indicators import aggregate, calculate
 from .market import load_market
 from .instruments import ITEMS, get_instrument
+from .dividends import load_dividends
 
 app = FastAPI(title="指数研究台 API", version="0.1.0")
 Period = Literal["day", "week", "month", "quarter", "year", "1", "5", "15", "30", "60"]
@@ -19,6 +20,14 @@ def health():
 @app.get("/api/instruments")
 def instruments():
     return {"items": ITEMS, "supported_types": ["index"]}
+
+
+@app.get("/api/dividends/{symbol}")
+def dividends(symbol: str, refresh: bool = False, source: Literal["auto", "csindex", "jiucaishuo", "ftse", "disclosure", "ft_derived", "fred_derived"] = "auto"):
+    try:
+        return load_dividends(symbol, refresh, source)
+    except ValueError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @app.get("/api/market/{symbol}")
