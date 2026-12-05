@@ -1,0 +1,191 @@
+.strategy-icon {
+  color: #8254b6;
+  background: #f2ecfa;
+}
+.strategy-scanner-dialog {
+  width: 900px;
+}
+.strategy-scanner-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 0 25px 16px;
+}
+.strategy-scanner-controls label {
+  display: grid;
+  gap: 5px;
+  color: #333333;
+  font-size: 10px;
+}
+.strategy-scanner-controls select {
+  min-width: 190px;
+  height: 36px;
+  padding: 0 32px 0 10px;
+  border: 1px solid #dfe5ed;
+  border-radius: 6px;
+  color: #222222;
+  background: white;
+  font-size: 12px;
+}
+.strategy-scanner-parameters {
+  margin-bottom: 9px;
+  color: #333333;
+  font-size: 10px;
+}
+.strategy-scanner-refresh {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.strategy-scanner-summary {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 38px;
+  margin: 0 25px;
+  padding: 8px 11px;
+  border: 1px solid #e7ebf1;
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+  background: #fafbfc;
+  color: #333333;
+  font-size: 10px;
+}
+.strategy-scanner-summary > span {
+  color: #222222;
+  font-size: 11px;
+  font-weight: 600;
+}
+.strategy-scanner-summary b {
+  font-weight: 500;
+}
+.strategy-scanner-summary b.buy { color: #d83b3c; }
+.strategy-scanner-summary b.sell { color: #008d72; }
+.strategy-scanner-summary progress {
+  flex: 1;
+  height: 5px;
+  margin-left: auto;
+  accent-color: #547fd3;
+}
+.strategy-scanner-table-wrap {
+  flex: 1;
+  min-height: 260px;
+  margin: 0 25px;
+  border: 1px solid #e7ebf1;
+  overflow: auto;
+}
+.strategy-scanner-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.strategy-scanner-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 9px 11px;
+  border-bottom: 1px solid #e7ebf1;
+  color: #333333;
+  background: #f6f8fb;
+  text-align: left;
+  font-size: 10px;
+  font-weight: 500;
+}
+.strategy-scanner-table td {
+  padding: 9px 11px;
+  border-bottom: 1px solid #eef1f5;
+  color: #333333;
+  font-variant-numeric: tabular-nums;
+}
+.strategy-scanner-table tbody tr:last-child td { border-bottom: 0; }
+.strategy-scanner-table tbody tr:hover { background: #fafcff; }
+.strategy-scanner-table td:first-child,
+.strategy-scanner-table td:nth-child(4) > span {
+  display: grid;
+  gap: 2px;
+}
+.strategy-scanner-table td:first-child b,
+.strategy-scanner-table td:nth-child(4) b {
+  color: #222222;
+  font-size: 11px;
+  font-weight: 600;
+}
+.strategy-scanner-table td:first-child small,
+.strategy-scanner-table td:nth-child(4) small {
+  color: #333333;
+  font-size: 9px;
+}
+.scanner-status {
+  display: inline-flex;
+  justify-content: center;
+  min-width: 64px;
+  padding: 4px 7px;
+  border-radius: 999px;
+  color: #333333;
+  background: #f0f3f7;
+  font-size: 10px;
+  font-weight: 600;
+}
+.scanner-status.buy { color: #c93335; background: #fff0f0; }
+.scanner-status.sell { color: #087d69; background: #eaf8f4; }
+.scanner-status.wait { color: #333333; background: #f1f3f6; }
+.scanner-status.loading { color: #3f6fc8; background: #edf3ff; }
+.scanner-status.outdated { color: #a47423; background: #fff7e8; }
+.scanner-status.failed { color: #c25454; background: #fff0f0; }
+.strategy-scanner-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 25px 0;
+  color: #333333;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.strategy-scanner-note svg { flex: 0 0 auto; margin-top: 1px; }
+.strategy-scanner-footer { margin-top: 12px; }
+@media (max-width: 800px) {
+.strategy-scanner-controls {
+    align-items: stretch;
+    flex-wrap: wrap;
+    padding-left: 19px;
+    padding-right: 19px;
+  }
+.strategy-scanner-controls label,
+.strategy-scanner-controls select { width: 100%; }
+.strategy-scanner-parameters { flex: 1; align-self: center; }
+.strategy-scanner-summary,
+.strategy-scanner-table-wrap { margin-left: 19px; margin-right: 19px; }
+.strategy-scanner-summary { flex-wrap: wrap; }
+.strategy-scanner-summary progress { flex-basis: 100%; }
+.strategy-scanner-note { margin-left: 19px; margin-right: 19px; }
+}
+.header-scan-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0 12px;
+  border: 1px solid #dce5f5;
+  border-radius: 6px;
+  color: #4269b6;
+  background: #f3f6fc;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.header-scan-button:hover {
+  color: #2f5db7;
+  border-color: #bdcdec;
+  background: #eaf0fb;
+}
+@media (max-width: 800px) {
+.header-scan-button {
+    order: 2;
+    height: 30px;
+    margin-left: auto;
+  }
+}
