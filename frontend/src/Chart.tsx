@@ -1,3 +1,4 @@
+import { calculateKdj, KDJ_LINES } from "./kdj";
 import { historyStart } from "./historyWindow";
 import { alignDividends } from "./dividends";
 import { calculateBias, BIAS_COLORS, periodLabel } from "./bias";
@@ -17,12 +18,12 @@ import {
 } from "lightweight-charts";
 import { type Market, type Settings, type Bar, type Dividends, number, compact } from "./types";
 
-const red = "#f04445",
-  green = "#00a887",
+const red = "#ff3b30",
+  green = "#00b38a",
   lightGreen = "#86d4c4",
   blue = "#557aff",
-  orange = "#f3a734",
-  pink = "#e67db4";
+  orange = "#ffab00",
+  pink = "#ff68c2";
 const emaLines = [
   { key: "ema1", color: blue },
   { key: "ema2", color: orange },
@@ -62,13 +63,15 @@ export function Chart({
   const paneHeights = useRef<Record<string, number>>({});
   const chartRef = useRef<IChartApi | null>(null);
   const [current, setCurrent] = useState<Bar>(data.bars.at(-1)!);
-  const [tops, setTops] = useState({ volume: 0, macd: 0, bias: 0, strategy: 0, dy: 0 });
+  const [tops, setTops] = useState({ volume: 0, macd: 0, kdj: 0, bias: 0, strategy: 0, dy: 0 });
   const dividendPoints = useMemo(() => alignDividends(data.bars, dividends?.rows ?? [], data.period, dividends?.frequency), [data, dividends]);
   const currentDividend = dividendPoints[data.bars.findIndex((bar) => bar.time === current.time)];
   // Loading a fundamental series must not reset the user's current zoom.
   const retainedRange = useRef<{ data: Market; range: { from: number; to: number } | null } | null>(null);
   const hoverRef = useRef(onHover);
   hoverRef.current = onHover;
+  const kdjKey = settings.kdj.join(",");
+  const kdjPoints = useMemo(() => calculateKdj(sourceData.bars, settings.kdj).slice(start), [sourceData, start, kdjKey]);
   const biasKey = settings.bias.join(",");
   const biasLines = useMemo(() => settings.bias.map((period, index) => ({
     period, color: BIAS_COLORS[index % BIAS_COLORS.length],
@@ -96,7 +99,7 @@ export function Chart({
     return !isIntraday && active.includes(key);
   });
   const paneNames = ["price", ...visiblePanes.map((key) => key === "VOL" ? "volume" : key.toLowerCase())];
-  const defaultHeights: Record<string, number> = { price: 440, volume: 160, macd: 200, bias: 200, underwater_macd: 170, dy: 200 };
+  const defaultHeights: Record<string, number> = { price: 440, volume: 160, macd: 200, kdj: 260, bias: 200, underwater_macd: 170, dy: 200 };
   const chartHeight = paneNames.reduce((sum, name) => sum + defaultHeights[name], 32);
   useEffect(() => {
     if (!host.current) return;
@@ -106,13 +109,13 @@ export function Chart({
       autoSize: true,
       layout: {
         background: { type: ColorType.Solid, color: "#ffffff" },
-        textColor: "#84909e",
-        fontFamily: 'Inter, "Noto Sans SC", Arial, sans-serif',
+        textColor: "#222222",
+        fontFamily: 'Arial, "Microsoft YaHei", "PingFang SC", sans-serif',
         fontSize: 11,
         attributionLogo: false,
         panes: {
-          separatorColor: "#d3dce9",
-          separatorHoverColor: "#7399e4",
+          separatorColor: "#eeeeee",
+          separatorHoverColor: "#b6b6b6",
           enableResize: true,
         },
       },
@@ -121,20 +124,20 @@ export function Chart({
       handleScroll: { mouseWheel: false, vertTouchDrag: false },
       handleScale: { mouseWheel: true },
       grid: {
-        vertLines: { color: "#f0f2f5" },
-        horzLines: { color: "#f0f2f5" },
+        vertLines: { color: "#f3f3f3" },
+        horzLines: { color: "#f3f3f3" },
       },
       crosshair: {
         mode: CrosshairMode.Normal,
         vertLine: {
           color: "#929ba9",
           style: LineStyle.Dashed,
-          labelBackgroundColor: "#445469",
+          labelBackgroundColor: "#111111",
         },
         horzLine: {
           color: "#929ba9",
           style: LineStyle.Dashed,
-          labelBackgroundColor: "#445469",
+          labelBackgroundColor: "#111111",
         },
       },
       rightPriceScale: {
@@ -143,7 +146,7 @@ export function Chart({
         scaleMargins: { top: 0.13, bottom: 0.07 },
       },
       timeScale: {
-        borderColor: "#edf0f4",
+        borderColor: "#eeeeee",
         timeVisible: data.period.match(/^\d/) != null,
         secondsVisible: false,
         rightOffset: 8,
@@ -218,7 +221,7 @@ export function Chart({
     }
     if (!isIntraday && active.includes("BOLL")) {
       line("boll_upper", blue);
-      line("boll_mid", "#9aaafa", 0, true);
+      line("boll_mid", "#ffab00", 0, true);
       line("boll_lower", pink);
     }
     if (!isIntraday && active.includes("EMA")) {
@@ -226,6 +229,7 @@ export function Chart({
     }
     let volumePane = -1,
       macdPane = -1,
+      kdjPane = -1,
       biasPane = -1,
       strategyPane = -1,
       dividendPane = -1,
@@ -313,6 +317,20 @@ export function Chart({
         axisLabelVisible: false,
       });
     }
+    if (paneKey === "KDJ") {
+      kdjPane = next++;
+      KDJ_LINES.forEach(({ key, color }) => {
+        const series = chart.addSeries(LineSeries, {
+          color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false,
+          crosshairMarkerVisible: false,
+          priceFormat: { type: "price", precision: 2, minMove: 0.01 },
+        }, kdjPane);
+        series.setData(bars.map((bar, index) => kdjPoints[index] == null
+          ? { time: toTime(bar.time) }
+          : { time: toTime(bar.time), value: kdjPoints[index]![key] }));
+        series.priceScale().applyOptions({ scaleMargins: { top: 0.16, bottom: 0.08 } });
+      });
+    }
     if (paneKey === "BIAS") {
       biasPane = next++;
       // A zero series keeps the baseline visible even during warm-up.
@@ -371,6 +389,7 @@ export function Chart({
       if (!host.current) return;
       const origin = host.current.getBoundingClientRect().top;
       setTops({
+        kdj: kdjPane >= 0 ? (panes[kdjPane].getHTMLElement()?.getBoundingClientRect().top ?? origin) - origin : 0,
         dy: dividendPane >= 0 ? (panes[dividendPane].getHTMLElement()?.getBoundingClientRect().top ?? origin) - origin : 0,
         bias: biasPane >= 0 ? (panes[biasPane].getHTMLElement()?.getBoundingClientRect().top ?? origin) - origin : 0,
         strategy: strategyPane >= 0 ? (panes[strategyPane].getHTMLElement()?.getBoundingClientRect().top ?? origin) - origin : 0,
@@ -415,12 +434,12 @@ export function Chart({
       chart.remove();
       chartRef.current = null;
     };
-  }, [data, active.join(","), biasKey, orderKey, strategyKey, dividendPoints]);
+  }, [data, active.join(","), biasKey, kdjKey, orderKey, strategyKey, dividendPoints]);
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
     chart.timeScale().setVisibleLogicalRange(defaultRange(data));
-  }, [reset, data, active.join(","), biasKey, orderKey, strategyKey]);
+  }, [reset, data, active.join(","), biasKey, kdjKey, orderKey, strategyKey]);
   return (
     <div className="chart-wrap" style={{ height: chartHeight }}>
       <div ref={host} className="chart-canvas" data-testid="market-chart" />
@@ -444,7 +463,7 @@ export function Chart({
               BOLL <i>({settings.boll.join(", ")})</i>
             </b>
             <span style={{ color: blue }}>UP {number(current.boll_upper)}</span>
-            <span style={{ color: "#92a1ce" }}>
+            <span style={{ color: "#ffab00" }}>
               MID {number(current.boll_mid)}
             </span>
             <span style={{ color: pink }}>DN {number(current.boll_lower)}</span>
@@ -461,6 +480,15 @@ export function Chart({
           </div>
         )}
       </div>
+      {!isIntraday && active.includes("KDJ") && (
+        <div className="chart-legend" style={{ top: tops.kdj + 8 }} data-testid="kdj-legend">
+          <b>KDJ <i>({settings.kdj.join(", ")})</i></b>
+          {KDJ_LINES.map(({ key, color }) => (
+            <span key={key} style={{ color }}>{key.toUpperCase()} : {number(kdjPoints[currentIndex]?.[key])}</span>
+          ))}
+          {closeOnly && <i>缺少最高价、最低价，暂无数据</i>}
+        </div>
+      )}
       {!isIntraday && active.includes("BIAS") && (
         <div className="chart-legend bias-legend" style={{ top: tops.bias + 8 }}>
           <b>BIAS</b>

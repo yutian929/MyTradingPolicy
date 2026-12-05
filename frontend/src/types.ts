@@ -1,4 +1,4 @@
-export type SubIndicator = "VOL" | "MACD" | "BIAS" | "DY";
+export type SubIndicator = "VOL" | "MACD" | "KDJ" | "BIAS" | "DY";
 export type Strategy = "UNDERWATER_MACD";
 export type PaneKey = SubIndicator | Strategy;
 export type Indicator = "BOLL" | "EMA" | SubIndicator;
@@ -64,6 +64,7 @@ export type Settings = {
   strategyParameters: {
     underwaterMacd: UnderwaterMacdParameters;
   };
+  kdj: [number, number, number];
   bias: number[];
   boll: [number, number];
   ema: [number, number, number, number, number];
@@ -99,9 +100,9 @@ export type Market = {
   parameters: { boll: number[]; ema: number[]; macd: number[] };
 };
 export const DEFAULTS: Settings = {
-  enabled: ["BOLL", "EMA", "VOL", "MACD", "DY"],
+  enabled: ["BOLL", "EMA", "VOL", "MACD", "KDJ", "DY"],
   strategies: [],
-  paneOrder: ["VOL", "MACD", "BIAS", "UNDERWATER_MACD", "DY"],
+  paneOrder: ["VOL", "MACD", "KDJ", "BIAS", "UNDERWATER_MACD", "DY"],
   strategyParameters: {
     underwaterMacd: {
       volumePercentile: 20,
@@ -111,6 +112,7 @@ export const DEFAULTS: Settings = {
       stopLossPercent: 5,
     },
   },
+  kdj: [9, 3, 3],
   bias: [5, 10, 20],
   boll: [20, 2],
   ema: [5, 10, 20, 50, 200],
@@ -164,6 +166,8 @@ export function validParameters(s: Settings): boolean {
     typeof s.strategyParameters.underwaterMacd.difPercentileEnabled === "boolean" &&
     integer(s.strategyParameters.underwaterMacd.difPercentile, 1, 100) &&
     integer(s.strategyParameters.underwaterMacd.stopLossPercent, 1, 100) &&
+    Array.isArray(s.kdj) && s.kdj.length === 3 &&
+    s.kdj.every((v) => integer(v, 1, 250)) &&
     Array.isArray(s.bias) &&
     (!s.enabled.includes("BIAS") || s.bias.length > 0) &&
     s.bias.every((v) => Number.isSafeInteger(v) && v > 0) &&

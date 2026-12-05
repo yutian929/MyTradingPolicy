@@ -75,7 +75,7 @@ main {
   margin: 0 auto;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  padding: 10px 20px 0;
+  padding: 0 12px;
   display: flex;
   flex-direction: column;
 }
@@ -83,9 +83,9 @@ main {
   flex: 0 0 auto;
   min-height: 0;
   background: white;
-  border: 1px solid #e3e8ef;
-  border-radius: 9px;
-  box-shadow: 0 3px 14px #21385804;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
   overflow: hidden;
   display: flex;
   flex-direction: column;

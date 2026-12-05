@@ -1,7 +1,7 @@
 import type { Period } from "./types";
 
 export const BIAS_PRESETS = [5, 10, 20, 30, 60, 120, 250];
-export const BIAS_COLORS = ["#557aff", "#f3a734", "#e67db4", "#169b9b", "#9061c2", "#cb6945", "#708b36"];
+export const BIAS_COLORS = ["#557aff", "#ffab00", "#ff68c2", "#169b9b", "#9061c2", "#cb6945", "#708b36"];
 export function periodLabel(value: number, period: Period): string {
   const unit = { day: "日", week: "周", month: "月", quarter: "季", year: "年" };
   return period in unit ? `${value}${unit[period as keyof typeof unit]}` : `${value}根（${period}分钟）`;

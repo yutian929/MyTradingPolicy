@@ -27,14 +27,14 @@
   font-size: 13px;
   position: relative;
   white-space: nowrap;
-  color: #6a7585;
+  color: #222222;
 }
 .period-tabs button:hover {
-  color: var(--blue);
-  background: #f8faff;
+  color: #222222;
+  background: #f5f5f5;
 }
 .period-tabs button.active {
-  color: var(--blue);
+  color: #222222;
   font-weight: 650;
 }
 .period-tabs button.active:after {
@@ -44,7 +44,7 @@
   left: 14px;
   right: 14px;
   height: 2px;
-  background: var(--blue);
+  background: var(--red);
   border-radius: 2px;
 }
 .toolbar-separator {
@@ -64,8 +64,8 @@
   align-items: center;
   gap: 7px;
   height: 31px;
-  background: #f5f7fb;
-  border: 1px solid #e7ebf1;
+  background: #ffffff;
+  border: 1px solid #e5e5e5;
   border-radius: 5px;
   padding: 0 10px;
   font-size: 12px;
@@ -73,7 +73,7 @@
 }
 .indicator-button > span {
   font-size: 10px;
-  color: #6885b9;
+  color: #333333;
   background: #e8effc;
   border-radius: 3px;
   padding: 1px 4px;
@@ -86,7 +86,7 @@
   background: #f0eafa;
 }
 .layout-button svg {
-  color: #718096;
+  color: #333333;
 }
 .candle-info {
   display: flex;
@@ -94,23 +94,23 @@
   gap: 20px;
   height: 39px;
   padding: 0 22px;
-  color: #98a1ad;
+  color: #333333;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   border-bottom: 1px solid #f7f8fa;
 }
 .candle-info > svg {
-  color: #a3aebb;
+  color: #666666;
   margin-right: -11px;
 }
 .candle-info strong {
   font-weight: 500;
-  color: #748193;
+  color: #333333;
 }
 .candle-info b {
   font-weight: 450;
-  color: #7f8c9d;
+  color: #333333;
   margin-left: 5px;
 }
 .hover-hint {
@@ -119,7 +119,7 @@
   align-items: center;
   margin-left: auto;
   font-size: 10px;
-  color: #b1b8c3;
+  color: #666666;
 }
 .chart-stage {
   flex: 0 0 auto;
@@ -166,13 +166,13 @@
   white-space: nowrap;
 }
 .chart-legend b {
-  color: #768191;
+  color: #333333;
   font-weight: 550;
   min-width: 34px;
 }
 .chart-legend i {
   font-style: normal;
-  color: #a5adba;
+  color: #666666;
   font-size: 10px;
   font-weight: 400;
   margin-left: 3px;
@@ -186,7 +186,7 @@
   padding: 1px 7px;
   border-radius: 10px;
   background: #f0f2f5;
-  color: #7d8796;
+  color: #333333;
   font-weight: 600;
 }
 .signal-status.signal-buy {
@@ -216,11 +216,11 @@
   font-size: 11px;
 }
 .ranges > span {
-  color: #9aa5b3;
+  color: #333333;
   margin-right: 8px;
 }
 .ranges button {
-  color: #8996a7;
+  color: #333333;
   padding: 4px 9px;
   border-radius: 4px;
   font-size: 11px;
@@ -242,24 +242,24 @@
   display: flex;
   gap: 5px;
   align-items: center;
-  color: #8d9bae;
+  color: #333333;
   font-size: 11px;
   margin-left: auto;
 }
 .timezone {
   font-size: 11px;
-  color: #8290a2;
+  color: #333333;
   border-left: 1px solid var(--border);
   padding-left: 18px;
 }
 .data-footer {
   height: 35px;
   border-top: 1px solid var(--border);
-  background: #fcfdfe;
+  background: #ffffff;
   display: flex;
   align-items: center;
   gap: 18px;
-  color: #a1aaba;
+  color: #666666;
   padding: 0 22px;
   font-size: 10px;
 }
@@ -267,7 +267,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #8391a4;
+  color: #333333;
 }
 .source .stale {
   background: #d19b3d;
@@ -279,7 +279,7 @@
   align-items: center;
   justify-content: center;
   gap: 14px;
-  color: #8b9cb4;
+  color: #333333;
   background: linear-gradient(#ffffff, #fafcff);
 }
 .chart-empty > svg {
@@ -289,7 +289,7 @@
 .chart-empty h3 {
   font-size: 17px;
   font-weight: 500;
-  color: #5d718e;
+  color: #222222;
 }
 .chart-empty p {
   font-size: 13px;
@@ -309,7 +309,7 @@
   padding: 7px 12px;
   border-radius: 5px;
   font-size: 11px;
-  color: #5b7eb6;
+  color: #333333;
   z-index: 3;
 }
 .spin,

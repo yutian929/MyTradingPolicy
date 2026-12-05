@@ -6,6 +6,7 @@ const paneNames: Record<PaneKey, { code: string; name: string; source: string }>
   DY: { code: "DY", name: "股息率", source: "指标" },
   VOL: { code: "VOL", name: "成交量", source: "指标" },
   MACD: { code: "MACD", name: "平滑异同移动平均线", source: "指标" },
+  KDJ: { code: "KDJ", name: "随机指标", source: "指标" },
   BIAS: { code: "BIAS", name: "均线偏离率", source: "指标" },
   UNDERWATER_MACD: { code: "策略", name: "水下动能衰减买卖信号", source: "策略" },
 };

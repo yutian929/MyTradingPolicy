@@ -12,6 +12,10 @@ export function initialSettings(): Settings {
     if (s && (!Array.isArray(s.paneOrder) || !s.paneOrder.includes("DY")) && Array.isArray(s.enabled) && !s.enabled.includes("DY")) {
       s.enabled.push("DY");
     }
+    if (s && s.kdj === undefined) {
+      s.kdj = [...DEFAULTS.kdj];
+      if (Array.isArray(s.enabled) && !s.enabled.includes("KDJ")) s.enabled.push("KDJ");
+    }
     if (s && s.paneOrder === undefined) s.paneOrder = [...DEFAULTS.paneOrder];
     if (s && Array.isArray(s.paneOrder)) {
       s.paneOrder = s.paneOrder.map((key: string) =>
@@ -20,6 +24,7 @@ export function initialSettings(): Settings {
       if (!s.paneOrder.includes("UNDERWATER_MACD")) {
         s.paneOrder.push("UNDERWATER_MACD");
       }
+      if (!s.paneOrder.includes("KDJ")) s.paneOrder.splice(s.paneOrder.indexOf("MACD") + 1, 0, "KDJ");
       if (!s.paneOrder.includes("DY")) s.paneOrder.push("DY");
     }
     if (s && s.strategies === undefined) s.strategies = [];

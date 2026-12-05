@@ -1,21 +1,14 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;450;500;550;600;650;700&family=Noto+Sans+SC:wght@400;450;500;600;650;700&display=swap");
 :root {
-  font-family:
-    Inter,
-    "Noto Sans SC",
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
-  color: #263344;
-  background: #f5f7fa;
+  font-family: Arial, "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  color: #222222;
+  background: #ffffff;
   font-synthesis: none;
   font-size: 14px;
   --blue: #3267de;
-  --muted: #8a95a4;
-  --border: #e9edf2;
-  --red: #f04445;
-  --green: #00a887;
+  --muted: #666666;
+  --border: #eeeeee;
+  --red: #ff3b30;
+  --green: #00b38a;
 }
 * {
   box-sizing: border-box;
@@ -79,7 +72,7 @@ p {
   height: 30px;
   display: grid;
   place-items: center;
-  color: #7d8898;
+  color: #333333;
   border-radius: 5px;
 }
 .icon-button:hover {
@@ -115,7 +108,7 @@ p {
   gap: 6px;
   align-items: center;
   font-size: 11px;
-  color: #91a0b5;
+  color: #333333;
   margin-right: auto;
   padding: 0;
 }
