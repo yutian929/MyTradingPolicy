@@ -14,14 +14,10 @@ import {
   AlertCircle,
   RotateCcw,
   CandlestickChart,
-  Route,
-  ScanSearch,
   Layers3,
 } from "lucide-react";
 import { Chart } from "./Chart";
 import { Indicators } from "./Indicators";
-import { Strategies } from "./StrategySettings";
-import { StrategyScanner } from "./StrategyScanner";
 import { ChartLayout } from "./ChartLayout";
 import { IndexSelector } from "./IndexSelector";
 import { INDEXES, MARKETS, type Instrument } from "./instruments";
@@ -38,7 +34,6 @@ export function App() {
     period,
     setPeriod,
     activeData,
-    dailyData,
     quote,
     snapshotOnly,
     current,
@@ -55,7 +50,7 @@ export function App() {
     refreshMarket();
     setDividendRevision((value) => value + 1);
   };
-  const [modal, setModal] = useState<"indicators" | "strategies" | "scanner" | "layout" | null>(null);
+  const [modal, setModal] = useState<"indicators" | "layout" | null>(null);
   const [reset, setReset] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const workspace = useRef<HTMLElement>(null);
@@ -129,14 +124,6 @@ export function App() {
             onSelect={selectIndex}
           />
         </div>
-        <button
-          className="header-scan-button"
-          title="扫描全部指数的最新日 K 策略信号"
-          onClick={() => setModal("scanner")}
-        >
-          <ScanSearch size={15} />
-          全市场扫描
-        </button>
       </header>
       <main>
         <section className="market-workspace" ref={workspace}>
@@ -199,21 +186,6 @@ export function App() {
               >
                 <SlidersHorizontal size={15} />
                 指标<span>{settings.enabled.length}</span>
-              </button>
-              <button
-                className="indicator-button strategy-button"
-                disabled={snapshotOnly || period === "1"}
-                title={
-                  snapshotOnly
-                    ? "历史数据不足，暂不运行交易策略"
-                    : period === "1"
-                      ? "分时图暂不运行交易策略"
-                      : "选择并配置买卖策略"
-                }
-                onClick={() => setModal("strategies")}
-              >
-                <Route size={15} />
-                策略<span>{settings.strategies.length}</span>
               </button>
               <button
                 className="indicator-button layout-button"
@@ -300,11 +272,11 @@ export function App() {
               </span>
             </div>
           )}
-          {(error || activeData?.meta.warning) && (
+          {(error || activeData?.meta.warning || activeData?.meta.live_daily_note) && (
             <div className="notice" role="alert">
               <AlertCircle size={15} />
               <span>
-                {error || activeData?.meta.warning}
+                {error || activeData?.meta.warning || activeData?.meta.live_daily_note}
                 {error && activeData ? " 当前保留上次成功加载的数据。" : ""}
               </span>
               <button onClick={refresh} disabled={loading}>
@@ -401,12 +373,12 @@ export function App() {
                   <span>当日分时</span>
                   <b>交易时段每 15 秒自动刷新</b>
                 </div>
-              ) : period === "day" ? (
+              ) : (
                 <div className="ranges intraday-status">
-                  <span>当日日 K</span>
-                  <b>包含盘中数据 · 交易时段每 60 秒刷新 · 策略信号收盘前可能变化</b>
+                  <span>盘中指标</span>
+                  <b>每 {selected.minutes ? 15 : 60} 秒检查行情 · 未收盘数值随行情变化{activeData?.meta.live_daily_time ? ` · 分时截至 ${activeData.meta.live_daily_time}` : ""}</b>
                 </div>
-              ) : null}
+              )}
               <button
                 className="reset-view"
                 onClick={() => setReset((v) => v + 1)}
@@ -450,20 +422,6 @@ export function App() {
           settings={settings}
           onClose={() => setModal(null)}
           onApply={apply}
-        />
-      )}
-      {modal === "strategies" && (
-        <Strategies
-          settings={settings}
-          market={dailyData}
-          onClose={() => setModal(null)}
-          onApply={apply}
-        />
-      )}
-      {modal === "scanner" && (
-        <StrategyScanner
-          settings={settings}
-          onClose={() => setModal(null)}
         />
       )}
       {modal === "layout" && (

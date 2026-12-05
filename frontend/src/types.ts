@@ -1,6 +1,5 @@
 export type SubIndicator = "VOL" | "MACD" | "KDJ" | "BIAS" | "DY";
-export type Strategy = "UNDERWATER_MACD";
-export type PaneKey = SubIndicator | Strategy;
+export type PaneKey = SubIndicator;
 export type Indicator = "BOLL" | "EMA" | SubIndicator;
 export type DividendSource = "auto" | "csindex" | "jiucaishuo" | "ftse" | "disclosure" | "ft_derived" | "fred_derived";
 export type DividendPoint = { time: string; value: number | null; approximate?: boolean; published_at?: string };
@@ -18,13 +17,6 @@ export type Dividends = {
   frequency?: "daily" | "monthly" | "disclosure";
   options?: { id: DividendSource; label: string }[];
   delayed?: boolean;
-};
-export type UnderwaterMacdParameters = {
-  volumePercentile: number;
-  lightGreenDays: number;
-  difPercentileEnabled: boolean;
-  difPercentile: number;
-  stopLossPercent: number;
 };
 export type Period =
   | "day"
@@ -59,11 +51,7 @@ export type Bar = {
 };
 export type Settings = {
   enabled: Indicator[];
-  strategies: Strategy[];
   paneOrder: PaneKey[];
-  strategyParameters: {
-    underwaterMacd: UnderwaterMacdParameters;
-  };
   kdj: [number, number, number];
   bias: number[];
   boll: [number, number];
@@ -92,6 +80,9 @@ export type Market = {
     cache_status: string;
     warning: string | null;
     data_kind?: "snapshot" | "history" | "close_only";
+    live_daily_time?: string;
+    live_daily_provisional?: boolean;
+    live_daily_note?: string | null;
     coverage_note?: string;
     volume_unit?: string;
     amount_unit?: string;
@@ -101,17 +92,7 @@ export type Market = {
 };
 export const DEFAULTS: Settings = {
   enabled: ["BOLL", "EMA", "VOL", "MACD", "KDJ", "DY"],
-  strategies: [],
-  paneOrder: ["VOL", "MACD", "KDJ", "BIAS", "UNDERWATER_MACD", "DY"],
-  strategyParameters: {
-    underwaterMacd: {
-      volumePercentile: 20,
-      lightGreenDays: 1,
-      difPercentileEnabled: true,
-      difPercentile: 10,
-      stopLossPercent: 5,
-    },
-  },
+  paneOrder: ["VOL", "MACD", "KDJ", "BIAS", "DY"],
   kdj: [9, 3, 3],
   bias: [5, 10, 20],
   boll: [20, 2],
@@ -156,16 +137,6 @@ export function validParameters(s: Settings): boolean {
     s.paneOrder.length === DEFAULTS.paneOrder.length &&
     new Set(s.paneOrder).size === DEFAULTS.paneOrder.length &&
     s.paneOrder.every((key) => DEFAULTS.paneOrder.includes(key)) &&
-    Array.isArray(s.strategies) &&
-    s.strategies.every((key) => key === "UNDERWATER_MACD") &&
-    new Set(s.strategies).size === s.strategies.length &&
-    s.strategyParameters != null &&
-    s.strategyParameters.underwaterMacd != null &&
-    integer(s.strategyParameters.underwaterMacd.volumePercentile, 1, 100) &&
-    integer(s.strategyParameters.underwaterMacd.lightGreenDays, 1, 30) &&
-    typeof s.strategyParameters.underwaterMacd.difPercentileEnabled === "boolean" &&
-    integer(s.strategyParameters.underwaterMacd.difPercentile, 1, 100) &&
-    integer(s.strategyParameters.underwaterMacd.stopLossPercent, 1, 100) &&
     Array.isArray(s.kdj) && s.kdj.length === 3 &&
     s.kdj.every((v) => integer(v, 1, 250)) &&
     Array.isArray(s.bias) &&

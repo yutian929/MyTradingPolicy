@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 from .indicators import aggregate, calculate
 from .market import load_market
+from .live import in_refresh_session, overlay_daily
 from .instruments import ITEMS, get_instrument
 from .dividends import load_dividends
 
@@ -72,6 +73,12 @@ def market(
             "meta": {k: v for k, v in data.items() if k not in ("rows", "quote")},
             "parameters": {"boll": [], "ema": [], "macd": []},
         }
+    if not period.isdigit() and instrument.get("minutes") and in_refresh_session(instrument):
+        try:
+            minute_data = load_market("1", refresh, symbol=symbol)
+            data = overlay_daily(data, minute_data, instrument)
+        except RuntimeError:
+            data = {**data, "live_daily_note": "分时更新暂不可用，指标基于最近成功获取的K线。"}
     raw = pd.DataFrame(data["rows"])
     if period == "1":
         # A time-sharing chart represents the latest trading session only.
@@ -80,6 +87,8 @@ def market(
     for column in ["open", "high", "low", "close", "volume", "amount"]:
         raw[column] = pd.to_numeric(raw[column], errors="coerce")
     bars = aggregate(raw, period)
+    if data.get("live_daily_provisional") and any(data["rows"][-1].get(key) is None for key in ("open", "high", "low")):
+        bars.loc[bars.index[-1], ["open", "high", "low"]] = float("nan")
     rows = calculate(
         bars,
         boll_period,

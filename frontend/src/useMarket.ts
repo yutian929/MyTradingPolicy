@@ -24,8 +24,8 @@ function isTradingSession(market: string) {
   const value = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   if (["Sat", "Sun"].includes(value.weekday)) return false;
   const minute = Number(value.hour) * 60 + Number(value.minute);
-  if (usMarket) return minute >= 570 && minute <= 960;
-  return (minute >= 570 && minute <= 690) || (minute >= 780 && minute <= 900);
+  if (usMarket) return minute >= 570 && minute <= 965;
+  return minute >= 570 && minute <= 905;
 }
 
 export function useMarket(settings: Settings) {
@@ -92,6 +92,7 @@ export function useMarket(settings: Settings) {
     if (
       cached &&
       !forceRefresh &&
+      !automaticRefresh &&
       Date.now() - cached.storedAt < cacheLifetime(period)
     ) {
       setLoading(false);
@@ -104,7 +105,7 @@ export function useMarket(settings: Settings) {
       selected.symbol,
       period,
       settings,
-      forceRefresh,
+      forceRefresh || (automaticRefresh && (/^\d/.test(period) || !selected.minutes)),
       controller.signal,
     )
       .then((result: Market) => {
@@ -136,21 +137,23 @@ export function useMarket(settings: Settings) {
     };
   }, [selected.symbol, period, paramKey, revision]);
   useEffect(() => {
-    const intraday = period === "1";
-    const liveDaily = period === "day";
-    if ((!intraday && !liveDaily) || !selected.available || (intraday && !selected.minutes)) return;
-    const timer = window.setInterval(() => {
+    if (!selected.available || (/^\d/.test(period) && !selected.minutes)) return;
+    const update = () => {
       if (
         document.visibilityState === "visible" &&
         !loadingRef.current &&
         isTradingSession(selected.market)
       ) {
         automaticRefreshRef.current = true;
-        if (liveDaily) refreshRef.current = true;
         setRevision((value) => value + 1);
       }
-    }, intraday ? 15_000 : 60_000);
-    return () => window.clearInterval(timer);
+    };
+    const timer = window.setInterval(update, selected.minutes ? 15_000 : 60_000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
   }, [period, selected.available, selected.market, selected.minutes, selected.symbol]);
   const quote =
     daily?.instrument.symbol === selected.symbol ? daily.quote : undefined;

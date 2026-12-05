@@ -38,3 +38,20 @@ test('old settings gain the DY pane without losing parameters; an explicit disab
   assert.ok(!initialSettings().enabled.includes('DY'));
   delete globalThis.localStorage;
 });
+
+
+test('removed strategy settings are discarded while indicator customization survives', () => {
+  const old = structuredClone(DEFAULTS);
+  old.strategies = ['UNDERWATER_MACD'];
+  old.strategyParameters = { underwaterMacd: { volumePercentile: 37 } };
+  old.paneOrder.splice(1, 0, 'UNDERWATER_MACD', 'EMA_CROSS');
+  old.boll = [30, 3];
+  globalThis.localStorage = { getItem: () => JSON.stringify(old) };
+  try {
+    const migrated = initialSettings();
+    assert.deepEqual(migrated.boll, [30, 3]);
+    assert.deepEqual(migrated.paneOrder, DEFAULTS.paneOrder);
+    assert.ok(!('strategies' in migrated));
+    assert.ok(!('strategyParameters' in migrated));
+  } finally { delete globalThis.localStorage; }
+});

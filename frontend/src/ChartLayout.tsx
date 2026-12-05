@@ -8,11 +8,10 @@ const paneNames: Record<PaneKey, { code: string; name: string; source: string }>
   MACD: { code: "MACD", name: "平滑异同移动平均线", source: "指标" },
   KDJ: { code: "KDJ", name: "随机指标", source: "指标" },
   BIAS: { code: "BIAS", name: "均线偏离率", source: "指标" },
-  UNDERWATER_MACD: { code: "策略", name: "水下动能衰减买卖信号", source: "策略" },
 };
 
 function isVisible(settings: Settings, key: PaneKey) {
-  return key === "UNDERWATER_MACD" ? settings.strategies.includes(key) : settings.enabled.includes(key);
+  return settings.enabled.includes(key);
 }
 
 export function ChartLayout({
@@ -71,7 +70,7 @@ export function ChartLayout({
         </section>
         <section className="layout-section">
           <h3>副图 <span>{visible.length}</span></h3>
-          <p>顺序会即时反映到图表中。副图的启停请前往对应的“指标”或“策略”。</p>
+          <p>顺序会即时反映到图表中。副图的启停请前往“指标”设置。</p>
           {visible.length === 0 ? (
             <div className="layout-empty">当前没有启用任何副图</div>
           ) : (
